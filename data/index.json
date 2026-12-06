@@ -1,18 +1,22 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T15:04:59Z",
-  "totalCount": 6,
+  "generatedAt": "2026-12-06T15:50:48Z",
+  "totalCount": 7,
   "categories": [
     {
       "name": "核心架构",
       "count": 4
     },
     {
-      "name": "AI 工程与评测",
+      "name": "数学与基础理论",
       "count": 1
     },
     {
       "name": "训练与微调",
+      "count": 1
+    },
+    {
+      "name": "AI 工程与评测",
       "count": 1
     }
   ],
@@ -70,6 +74,10 @@
       "count": 1
     },
     {
+      "name": "MCTS",
+      "count": 1
+    },
+    {
       "name": "RMSNorm",
       "count": 1
     },
@@ -79,6 +87,57 @@
     }
   ],
   "articles": [
+    {
+      "id": "算法笔记整理",
+      "slug": "算法笔记整理",
+      "filename": "算法笔记整理.html",
+      "path": "articles/算法笔记整理.html",
+      "title": "算法笔记精简整理",
+      "category": "数学与基础理论",
+      "tags": [
+        "MCTS"
+      ],
+      "summary": "判断取 mid = l + r >> 1 还是 mid = l + r + 1 >> 1： 质数定理：1 ~ n 中约有 n / ln n 个质数。",
+      "headings": [
+        "算法笔记速查",
+        "01基础算法",
+        "算法思想：增量与分治",
+        "归并排序",
+        "整数二分",
+        "双指针算法",
+        "离散化",
+        "区间合并",
+        "02数据结构",
+        "数组模拟单链表",
+        "栈 & 表达式求值",
+        "模拟队列",
+        "单调队列（滑动窗口优化）",
+        "并查集",
+        "堆排序 & 模拟堆",
+        "模拟散列表（开放寻址法）",
+        "03数学与数论",
+        "分解质因数",
+        "筛质数",
+        "约数个数 & 约数之和",
+        "最大公约数（gcd）",
+        "欧拉函数",
+        "快速幂",
+        "04搜索与图论",
+        "DFS（深度优先搜索）",
+        "BFS（广度优先搜索）",
+        "图的存储：邻接表 vs 邻接矩阵（稠密图）",
+        "邻接表（稀疏图 / 树）",
+        "邻接矩阵（稠密图）",
+        "树的重心（DFS）"
+      ],
+      "content": "算法笔记速查 手写笔记归类整理 · 6 大模块 一、基础算法 6 二、数据结构 7 三、数学与数论 6 四、搜索与图论 7 五、动态规划 4 六、C++ 与 STL 技巧 4 01基础算法 算法思想：增量与分治 P1 · P9 两类基本范式：增量算法、分治算法。 分治排序对比： 快速排序：从大到小（外 → 内）递归。 归并排序：从小到大（内 → 外）递归，需另开辅助数组。 归并排序 P1 核心：递归 + 分治。 函数开头先递归，从内到外合并（与快排相反）。 分界点 mid = l + r >> 1，需另开 temp[] 临时存数。 红笔提醒：记得函数开头的退出递归判断（如 if (l >= r) return;）。 整数二分 P1 判断取 mid = l + r >> 1 还是 mid = l + r + 1 >> 1： 用 l 和 r 仅差 1 时，l 会不会永远等于 mid（死循环）来思考。 若更新分支为 l = mid，则需补 + 1；若为 r = mid，则不加。 双指针算法 P1 作用：将朴素 O(n2) 优化到 O(n)。 移动方式：可从同一端同向移动，也可从两端反向移动。 while (i < n) { while (j < m && check()) { ... j++; } i++; } 离散化 P1 作用：将大范围的离散值映射为小范围的连续值。 常用排序去重模板： alls.erase(unique(alls.begin(), alls.end()), alls.end()); 区间合并 P2 将所有区间按左端点从小到大排序。 调用 merge()：通过维护当前 end 端点判断是否合并，用新列表存储合并结果。 若仅求区间个数，新列表中每段区间的端点可以是错的，只要保证区间个数正确即可。 02数据结构 数组模拟单链表 P2 int head, idx; int e[N], ne[N]; // init head = -1; idx = 0; 栈 & 表达式求值 P2 初始化：top = -1（top 永远指向栈顶元素）；亦可使用 STL std::stack。 表达式求值技巧： 封装 eval() 函数专门负责弹出计算。 \"(\" 与 \")\" 单独处理。 操作符优先级用 unordered_map 映射。 模拟队列 P2 初始化：hh = 0, tt = -1;（队头 hh，队尾 tt，hh <= tt 非空）。 单调队列（滑动窗口优化） P3 使存储窗口元素的队列保持单调，每次求窗口最值只需直接取队头元素。 队列内维护的下标不再连续滑动，而是剔除无用元素后的跳跃式滑动。 并查集 P3 核心函数（带路径压缩）： int find(int x) { if (x != p[x]) p[x] = find(p[x]); return p[x]; } 堆排序 & 模拟堆 P3 结构：完全二叉树；小根堆每个点 ≤ 左右儿子。 存储：一维数组，下标从 1 开始；左儿子 2x，右儿子 2x + 1。 基本操作：down(x) 下移节点，up(x) 上移节点。 建堆：时间复杂度 O(n)；从 n / 2 往前依次 down(i)（n / 2 是最后一个非叶节点，其后节点天然成堆）。 模拟堆（支持按插入顺序删改）：另开 hp[N]（堆中点→第几个插入）与 ph[N]（第几个插入→堆中下标）互相索引，写 heap_swap 同步交换 h[]、hp[]、ph[]。 模拟散列表（开放寻址法） P3 int k = (x % N + N) % N; // 处理负数取模 红笔重点：① (x % N + N) % N 用于处理负数情况；② 数组大小一般取最大长度的两倍且是质数。 03数学与数论 分解质因数 P4 性质：n 中最多只包含一个大于 √n 的质因子。 从小到大依次枚举所有数即可（包含合数无妨：因 n 已除尽 2 ~ i−1 的所有质因数，若 i 能整除 n 则 i 也必不含更小质因数，故必为质数）。 时间复杂度：O(log n) ~ O(√n)。 筛质数 P4 质数定理：1 ~ n 中约有 n / ln n 个质数。 方法 做法 时间复杂度 / 备注 朴素筛法 从 2 开始筛掉所有数的倍数 O(n log n) 埃氏筛法 只筛质数的倍数 O(n log log n) 线性筛法 每个数只被最小质因子筛掉 O(n)；106 与埃氏相近，107 快一倍 约数个数 & 约数之和 P4 设正整数质因数分解为 N = p1α1 · p2α2 · … · pkαk： 约数个数 = (α1 + 1)(α2 + 1) … (αk + 1) 约数之和 = (p10 + p11 + … + p1α1) … (pk0 + pk1 + … + pkαk) 最大公约数（gcd） P4 方法：辗转相除法（(a, b) 表示 gcd(a, b)）。 性质 ①：d | a 且 d | b ⇒ d | (ax + by) （注：a % d == 0） 性质 ②：(a, b) = (b, a mod b) 欧拉函数 P5 定义：φ(x) = k，k 为 1 ~ x 中与 x 互质的数的个数。 公式（N = p1α1 … pkαk）： φ(N) = N × (p1−1)/p1 × (p2−1)/p2 × … × (pk−1)/pk 待补充 筛法求欧拉函数（原笔记留白） 快速幂 P5 目标：快速求 ak mod p（1 ≤ a, p, k ≤ 109），复杂度 O(log k) 优于 O(k)。 思路：ak = a2i1 + 2i2 + … + 2im 将 k 写成二进制：k = 2i1 + 2i2 + … + 2im。 反复平方预处理并依次累乘 a2i1, …, a2im mod p。 04搜索与图论 DFS（深度优先搜索） P5 红笔要点：核心是递归；st[N] 记录节点在当前分支是否被用过，path[N] 记录递归路径；回溯时必须“恢复现场”。 void dfs(int x) { // x 记录递归层数 if (check(x)) { ... return; } // 达到边界 for (i in all_choices) { // 遍历所有选择 st[i] = true; // opt: path[x] = i ... dfs(x + 1); st[i] = false; // 恢复现场 } } BFS（广度优先搜索） P6 红笔要点：用队列存候选元素，队空即止；常用于求等权边最短路——每次只扩展未遍历节点，像水波一样层层波及，首次波及即为最短距离。 void BFS() { queue q; q.push(init_item); while (q.size()) { auto t = q.front(); q.pop(); for (i in all_possibilities && check(i)) { opt... q.push(i); } int res = Getres(); } } 图的存储：邻接表 vs 邻接矩阵（稠密图） P6 · P9 邻接表（稀疏图 / 树） int h[N], e[N], ne[N], idx; memset(h, -1, sizeof h); void add(int a, int b) { e[idx] = b, ne[idx] = h[a], h[a] = idx++; } 邻接矩阵（稠密图） int g[N][N]; memset(g, 0x3f, sizeof g); // 红笔：无穷大表示不相邻 cin >> a >> b >> c; g[a][b] = min(g[a][b], c); // 处理重边取最小 树的重心（DFS） P8 定义：删去重心后，剩余各连通分支中最大结点数最小。 用 st[N] 标记已遍历点，确保无向图遍历不会回头。 关键变量： res：删去当前点后的最大连通块大小； sum：包含当前根的子树结点数； n - sum：当前点上方的特殊连通分支； ans：记录全局最小的 res。 Dijkstra 算法（稠密图最短路） P9 初始化：memset(d, 0x3f, sizeof d); d[1] = 0; 迭代 n 遍，每次选出未确定的最近点 t（用 st[N] 存已用过的最近点），求出各点相对 1 号点的最短距离。 松弛更新：d[j] = min(d[j], d[t] + g[t][j]); 图中点的层次 P9 待补充 原笔记仅列标题（常结合邻接表 + BFS 求解）。 蒙特卡洛树搜索（MCTS） P7 待补充 原笔记仅列标题。 05动态规划（DP） 背包问题：01 背包 / 完全背包 / 多重背包 P6 红笔注意：① f[0] 即边界初始化；② 留心迭代边界 i = 0 ? 1、j = 0 ? 1。 01 背包：f[i][j] = max(f[i−1][j], f[i−1][j−v] + w) 完全背包：f[i][j] = max(f[i−1][j], f[i][j−v] + w) 01 背包一维优化（体积逆序） for (i in range) for (j = m; j >= v[i]; j--) f[j] = max(f[j], f[j - v[i]] + w[i]); 完全背包一维优化（体积正序） for (i in range) for (j = v[i]; j <= m; j++) f[j] = max(f[j], f[j - v[i]] + w[i]); 多重背包：朴素做法等价于暴力拆分成 01 背包问题。 数字三角形（线性 DP） P7 路径类 DP 状态表示可直接用点的坐标 (i, j)。 为避免处理左右边界，从下往上遍历，先初始化最后一行。 f[i][j] = max(f[i+1][j], f[i+1][j+1]) + w[i][j] 最长上升子序列（线性 DP） P7 状态表示 f[i]：集合为所有以 i 结尾的上升子序列；属性为 Max。 状态计算：按倒数第二个元素位置划分为 1, 2, …, i−1（转移决定相对上一状态的计算）。 for (int i = 1; i <= n; i++) { f[i] = 1; for (int j = 1; j < i; j++) if (a[j] < a[i]) f[i] = max(f[i], f[j] + 1); } 记忆化搜索（DFS + DP） P9 先初始化 memset(f, -1, sizeof f);，递归时查表避免重复计算： int dp(int i, int j) { // 注：原笔记笔误为 void，需返回 int 并写回 f[i][j] if (f[i][j] != -1) return f[i][j]; // 记忆 f[i][j]，加速 f[i][j] = 1; // 初始化 for (dir in 4_directions) f[i][j] = max(f[i][j], dp(x, y) + 1); return f[i][j]; } 06C++ 常用语法与 STL 技巧 字符串输入与比较 P2 类型 输入方式 相等比较 char op[] scanf(\"%s\", op); strcmp(op, \"push\") == 0 string str cin >> str; str == \"push\" 字符串头文件函数 P9 #include <string>：to_string(x)、length() … #include <cstring>：strcmp()、strcpy()、strlen() … 保留指定小数位数 P9 #include <iomanip> stringstream ss; ss << std::fixed << std::setprecision(precision) << number; cout << ss.str(); STL reserve() 性能优化 P9 作用：避免容器反复动态扩容分配，一次性分配好内存，节约时间。 成对概念：size() vs capacity()；resize() vs reserve()。 未匹配到相关笔记条目",
+      "wordCount": 2344,
+      "readingTime": 7,
+      "sizeBytes": 34385,
+      "createdAt": "2026-12-06T15:50:42Z",
+      "updatedAt": "2026-12-06T15:50:45Z",
+      "contentHash": "40279fb43c9b"
+    },
     {
       "id": "llm_training_transfer_demo",
       "slug": "llm_training_transfer_demo",

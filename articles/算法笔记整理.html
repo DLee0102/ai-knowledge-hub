@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>算法笔记精简整理</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --red: #dc2626;
+    --red-bg: #fef2f2;
+    --red-border: #fecaca;
+    --code-bg: #f1f5f9;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--text);
+    background: var(--bg);
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    max-width: 1120px;
+    margin: 0 auto;
+    gap: 24px;
+    padding: 24px 20px 60px;
+  }
+  aside {
+    position: sticky;
+    top: 20px;
+    align-self: start;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+  }
+  aside h1 {
+    font-size: 16px;
+    margin: 0 0 4px;
+    color: var(--text);
+  }
+  aside .sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0 0 12px;
+  }
+  #search {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    outline: none;
+    margin-bottom: 12px;
+    background: var(--bg);
+  }
+  #search:focus { border-color: var(--accent); background: #fff; }
+  nav a {
+    display: block;
+    text-decoration: none;
+    color: var(--text);
+    font-size: 13px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    margin-bottom: 2px;
+  }
+  nav a:hover { background: var(--accent-soft); color: var(--accent); }
+  nav .count { float: right; color: var(--muted); font-size: 11.5px; }
+
+  main section { margin-bottom: 28px; }
+  h2.cat {
+    font-size: 17px;
+    margin: 0 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .cat-idx {
+    background: var(--accent);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 99px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 14px 16px;
+  }
+  .card.wide { grid-column: 1 / -1; }
+  .card-hd {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .card h3 {
+    margin: 0;
+    font-size: 15px;
+    color: #0f172a;
+  }
+  .pg {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--code-bg);
+    padding: 1px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .todo-badge {
+    font-size: 11.5px;
+    color: #b45309;
+    background: #fef3c7;
+    padding: 1px 7px;
+    border-radius: 4px;
+  }
+  ul, ol { margin: 4px 0 8px; padding-left: 18px; }
+  li { margin-bottom: 3px; }
+  p { margin: 4px 0 8px; }
+  code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--code-bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  pre {
+    margin: 6px 0 4px;
+    padding: 10px 12px;
+    background: #0f172a;
+    color: #e2e8f0;
+    border-radius: 7px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; color: inherit; font-size: inherit; }
+  .cm { color: #94a3b8; }
+  .kw { color: #93c5fd; }
+  .hl {
+    background: var(--red-bg);
+    border-left: 3px solid var(--red);
+    color: #991b1b;
+    padding: 5px 9px;
+    border-radius: 0 6px 6px 0;
+    font-size: 13px;
+    margin: 6px 0;
+  }
+  .hl strong { color: var(--red); }
+  .formula {
+    background: var(--accent-soft);
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin: 6px 0;
+    font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+    font-size: 14.5px;
+    overflow-x: auto;
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 10px;
+    margin-top: 4px;
+  }
+  .mini-box {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 10px;
+    background: #fcfdff;
+  }
+  .mini-box h4 {
+    margin: 0 0 4px;
+    font-size: 13px;
+    color: var(--accent);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin: 6px 0;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 5px 8px;
+    text-align: left;
+  }
+  th { background: var(--bg); font-weight: 600; }
+  .diagram {
+    margin: 8px 0 2px;
+    padding: 8px;
+    background: #fcfdff;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    text-align: center;
+  }
+  .diagram svg { max-width: 100%; height: auto; }
+  .hidden { display: none !important; }
+  #empty-tip {
+    display: none;
+    text-align: center;
+    color: var(--muted);
+    padding: 40px 0;
+  }
+  @media (max-width: 780px) {
+    .layout { grid-template-columns: 1fr; padding: 14px; }
+    aside { position: static; max-height: none; }
+    .grid { grid-template-columns: 1fr; }
+  }
+  @media print {
+    aside { display: none; }
+    .layout { display: block; max-width: 100%; padding: 0; }
+    .card { break-inside: avoid; margin-bottom: 10px; }
+    pre { background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; }
+  }
+</style>
+  <meta name="ai-title" content="算法笔记精简整理" />
+  <meta name="ai-category" content="数学与基础理论" />
+  <meta name="ai-tags" content="MCTS" />
+  <meta name="description" content="判断取 mid = l + r &gt;&gt; 1 还是 mid = l + r + 1 &gt;&gt; 1： 质数定理：1 ~ n 中约有 n / ln n 个质数。" />
+  <meta name="ai-created" content="2026-12-06T15:50:42Z" />
+  <meta name="ai-updated" content="2026-12-06T15:50:45Z" />
+</head>
+<body>
+<div class="layout">
+  <aside>
+    <h1>算法笔记速查</h1>
+    <p class="sub">手写笔记归类整理 · 6 大模块</p>
+    <input id="search" type="search" placeholder="筛选知识点 / 关键词..." autocomplete="off">
+    <nav>
+      <a href="#sec-1">一、基础算法 <span class="count">6</span></a>
+      <a href="#sec-2">二、数据结构 <span class="count">7</span></a>
+      <a href="#sec-3">三、数学与数论 <span class="count">6</span></a>
+      <a href="#sec-4">四、搜索与图论 <span class="count">7</span></a>
+      <a href="#sec-5">五、动态规划 <span class="count">4</span></a>
+      <a href="#sec-6">六、C++ 与 STL 技巧 <span class="count">4</span></a>
+    </nav>
+  </aside>
+
+  <main>
+    <!-- 一、基础算法 -->
+    <section id="sec-1">
+      <h2 class="cat"><span class="cat-idx">01</span>基础算法</h2>
+      <div class="grid">
+        <article class="card">
+          <div class="card-hd"><h3>算法思想：增量与分治</h3><span class="pg">P1 · P9</span></div>
+          <ul>
+            <li>两类基本范式：<strong>增量算法</strong>、<strong>分治算法</strong>。</li>
+            <li><strong>分治排序对比</strong>：
+              <ul>
+                <li><strong>快速排序</strong>：从大到小（外 → 内）递归。</li>
+                <li><strong>归并排序</strong>：从小到大（内 → 外）递归，需另开辅助数组。</li>
+              </ul>
+            </li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>归并排序</h3><span class="pg">P1</span></div>
+          <ul>
+            <li>核心：<strong>递归 + 分治</strong>。</li>
+            <li>函数开头先递归，从内到外合并（与快排相反）。</li>
+            <li>分界点 <code>mid = l + r &gt;&gt; 1</code>，需另开 <code>temp[]</code> 临时存数。</li>
+          </ul>
+          <div class="hl"><strong>红笔提醒：</strong>记得函数开头的退出递归判断（如 <code>if (l &gt;= r) return;</code>）。</div>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>整数二分</h3><span class="pg">P1</span></div>
+          <p>判断取 <code>mid = l + r &gt;&gt; 1</code> 还是 <code>mid = l + r + 1 &gt;&gt; 1</code>：</p>
+          <ul>
+            <li>用 <strong><code>l</code> 和 <code>r</code> 仅差 1 时，<code>l</code> 会不会永远等于 <code>mid</code></strong>（死循环）来思考。</li>
+            <li>若更新分支为 <code>l = mid</code>，则需补 <code>+ 1</code>；若为 <code>r = mid</code>，则不加。</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>双指针算法</h3><span class="pg">P1</span></div>
+          <ul>
+            <li>作用：将朴素 <i>O</i>(<i>n</i><sup>2</sup>) 优化到 <strong><i>O</i>(<i>n</i>)</strong>。</li>
+            <li>移动方式：可从同一端<strong>同向</strong>移动，也可从两端<strong>反向</strong>移动。</li>
+          </ul>
+          <pre><code><span class="kw">while</span> (i &lt; n) {
+    <span class="kw">while</span> (j &lt; m &amp;&amp; check()) {
+        ...
+        j++;
+    }
+    i++;
+}</code></pre>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>离散化</h3><span class="pg">P1</span></div>
+          <ul>
+            <li>作用：将<strong>大范围的离散值</strong>映射为<strong>小范围的连续值</strong>。</li>
+            <li>常用排序去重模板：</li>
+          </ul>
+          <pre><code>alls.erase(unique(alls.begin(), alls.end()), alls.end());</code></pre>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>区间合并</h3><span class="pg">P2</span></div>
+          <ol>
+            <li>将所有区间按<strong>左端点</strong>从小到大排序。</li>
+            <li>调用 <code>merge()</code>：通过维护当前 <code>end</code> 端点判断是否合并，用新列表存储合并结果。</li>
+            <li>若仅求区间个数，新列表中每段区间的端点可以是错的，只要保证区间个数正确即可。</li>
+          </ol>
+        </article>
+      </div>
+    </section>
+
+    <!-- 二、数据结构 -->
+    <section id="sec-2">
+      <h2 class="cat"><span class="cat-idx">02</span>数据结构</h2>
+      <div class="grid">
+        <article class="card">
+          <div class="card-hd"><h3>数组模拟单链表</h3><span class="pg">P2</span></div>
+          <pre><code><span class="kw">int</span> head, idx;
+<span class="kw">int</span> e[N], ne[N];
+<span class="cm">// init</span>
+head = -1; idx = 0;</code></pre>
+          <div class="diagram">
+            <svg width="260" height="64" viewBox="0 0 260 64" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#475569"/></marker>
+                <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#dc2626"/></marker>
+              </defs>
+              <rect x="16" y="8" width="32" height="24" rx="4" fill="#eff6ff" stroke="#2563eb"/>
+              <text x="32" y="24" text-anchor="middle" font-size="12" fill="#1e293b">1</text>
+              <line x1="48" y1="20" x2="74" y2="20" stroke="#475569" stroke-width="1.4" marker-end="url(#arr)"/>
+              <rect x="78" y="8" width="32" height="24" rx="4" fill="#eff6ff" stroke="#2563eb"/>
+              <text x="94" y="24" text-anchor="middle" font-size="12" fill="#1e293b">2</text>
+              <line x1="110" y1="20" x2="136" y2="20" stroke="#475569" stroke-width="1.4" marker-end="url(#arr)"/>
+              <text x="154" y="24" text-anchor="middle" font-size="13" fill="#64748b">...</text>
+              <line x1="170" y1="20" x2="196" y2="20" stroke="#475569" stroke-width="1.4" marker-end="url(#arr)"/>
+              <rect x="200" y="8" width="36" height="24" rx="4" fill="#f1f5f9" stroke="#94a3b8"/>
+              <text x="218" y="24" text-anchor="middle" font-size="12" fill="#475569">-1</text>
+              <line x1="32" y1="49" x2="32" y2="35" stroke="#dc2626" stroke-width="1.4" marker-end="url(#arr-r)"/>
+              <text x="32" y="60" text-anchor="middle" font-size="11" fill="#dc2626">head</text>
+            </svg>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>栈 &amp; 表达式求值</h3><span class="pg">P2</span></div>
+          <ul>
+            <li>初始化：<code>top = -1</code>（<code>top</code> 永远指向栈顶元素）；亦可使用 STL <code>std::stack</code>。</li>
+            <li><strong>表达式求值技巧</strong>：
+              <ul>
+                <li>封装 <code>eval()</code> 函数专门负责弹出计算。</li>
+                <li><code>"("</code> 与 <code>")"</code> 单独处理。</li>
+                <li>操作符优先级用 <code>unordered_map</code> 映射。</li>
+              </ul>
+            </li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>模拟队列</h3><span class="pg">P2</span></div>
+          <ul>
+            <li>初始化：<code>hh = 0, tt = -1;</code>（队头 <code>hh</code>，队尾 <code>tt</code>，<code>hh &lt;= tt</code> 非空）。</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>单调队列（滑动窗口优化）</h3><span class="pg">P3</span></div>
+          <ul>
+            <li>使存储窗口元素的队列保持单调，每次求窗口最值只需直接取<strong>队头元素</strong>。</li>
+            <li>队列内维护的下标不再连续滑动，而是剔除无用元素后的<strong>跳跃式滑动</strong>。</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>并查集</h3><span class="pg">P3</span></div>
+          <p>核心函数（带路径压缩）：</p>
+          <pre><code><span class="kw">int</span> find(<span class="kw">int</span> x) {
+    <span class="kw">if</span> (x != p[x]) p[x] = find(p[x]);
+    <span class="kw">return</span> p[x];
+}</code></pre>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>堆排序 &amp; 模拟堆</h3><span class="pg">P3</span></div>
+          <ul>
+            <li><strong>结构</strong>：完全二叉树；小根堆每个点 ≤ 左右儿子。</li>
+            <li><strong>存储</strong>：一维数组，下标从 <strong>1</strong> 开始；左儿子 <code>2x</code>，右儿子 <code>2x + 1</code>。</li>
+            <li><strong>基本操作</strong>：<code>down(x)</code> 下移节点，<code>up(x)</code> 上移节点。</li>
+            <li><strong>建堆</strong>：时间复杂度 <strong><i>O</i>(<i>n</i>)</strong>；从 <code>n / 2</code> 往前依次 <code>down(i)</code>（<code>n / 2</code> 是最后一个非叶节点，其后节点天然成堆）。</li>
+            <li><strong>模拟堆（支持按插入顺序删改）</strong>：另开 <code>hp[N]</code>（堆中点→第几个插入）与 <code>ph[N]</code>（第几个插入→堆中下标）互相索引，写 <code>heap_swap</code> 同步交换 <code>h[]</code>、<code>hp[]</code>、<code>ph[]</code>。</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>模拟散列表（开放寻址法）</h3><span class="pg">P3</span></div>
+          <pre><code><span class="kw">int</span> k = (x % N + N) % N; <span class="cm">// 处理负数取模</span></code></pre>
+          <div class="hl"><strong>红笔重点：</strong>① <code>(x % N + N) % N</code> 用于处理负数情况；② 数组大小一般取最大长度的<strong>两倍且是质数</strong>。</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 三、数学与数论 -->
+    <section id="sec-3">
+      <h2 class="cat"><span class="cat-idx">03</span>数学与数论</h2>
+      <div class="grid">
+        <article class="card">
+          <div class="card-hd"><h3>分解质因数</h3><span class="pg">P4</span></div>
+          <ul>
+            <li>性质：<i>n</i> 中最多只包含<strong>一个</strong>大于 √<i>n</i> 的质因子。</li>
+            <li>从小到大依次枚举所有数即可（包含合数无妨：因 <i>n</i> 已除尽 2 ~ <i>i</i>−1 的所有质因数，若 <i>i</i> 能整除 <i>n</i> 则 <i>i</i> 也必不含更小质因数，故必为质数）。</li>
+            <li>时间复杂度：<strong><i>O</i>(log <i>n</i>) ~ <i>O</i>(√<i>n</i>)</strong>。</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>筛质数</h3><span class="pg">P4</span></div>
+          <p><strong>质数定理</strong>：1 ~ <i>n</i> 中约有 <code>n / ln n</code> 个质数。</p>
+          <table>
+            <thead><tr><th>方法</th><th>做法</th><th>时间复杂度 / 备注</th></tr></thead>
+            <tbody>
+              <tr><td>朴素筛法</td><td>从 2 开始筛掉所有数的倍数</td><td><i>O</i>(<i>n</i> log <i>n</i>)</td></tr>
+              <tr><td>埃氏筛法</td><td>只筛质数的倍数</td><td><i>O</i>(<i>n</i> log log <i>n</i>)</td></tr>
+              <tr><td>线性筛法</td><td>每个数只被最小质因子筛掉</td><td><i>O</i>(<i>n</i>)；10<sup>6</sup> 与埃氏相近，10<sup>7</sup> 快一倍</td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>约数个数 &amp; 约数之和</h3><span class="pg">P4</span></div>
+          <p>设正整数质因数分解为 <i>N</i> = <i>p</i><sub>1</sub><sup>α<sub>1</sub></sup> · <i>p</i><sub>2</sub><sup>α<sub>2</sub></sup> · … · <i>p</i><sub><i>k</i></sub><sup>α<sub><i>k</i></sub></sup>：</p>
+          <div class="formula">
+            约数个数 = (α<sub>1</sub> + 1)(α<sub>2</sub> + 1) … (α<sub><i>k</i></sub> + 1)<br>
+            约数之和 = (<i>p</i><sub>1</sub><sup>0</sup> + <i>p</i><sub>1</sub><sup>1</sup> + … + <i>p</i><sub>1</sub><sup>α<sub>1</sub></sup>) … (<i>p</i><sub><i>k</i></sub><sup>0</sup> + <i>p</i><sub><i>k</i></sub><sup>1</sup> + … + <i>p</i><sub><i>k</i></sub><sup>α<sub><i>k</i></sub></sup>)
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>最大公约数（gcd）</h3><span class="pg">P4</span></div>
+          <p>方法：<strong>辗转相除法</strong>（<code>(a, b)</code> 表示 <code>gcd(a, b)</code>）。</p>
+          <ul>
+            <li>性质 ①：<i>d</i> | <i>a</i> 且 <i>d</i> | <i>b</i> ⇒ <i>d</i> | (<i>ax</i> + <i>by</i>)　<span style="color:var(--red)">（注：<code>a % d == 0</code>）</span></li>
+            <li>性质 ②：<code>(a, b) = (b, a mod b)</code></li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>欧拉函数</h3><span class="pg">P5</span></div>
+          <ul>
+            <li><strong>定义</strong>：φ(<i>x</i>) = <i>k</i>，<i>k</i> 为 1 ~ <i>x</i> 中与 <i>x</i> 互质的数的个数。</li>
+            <li><strong>公式</strong>（<i>N</i> = <i>p</i><sub>1</sub><sup>α<sub>1</sub></sup> … <i>p</i><sub><i>k</i></sub><sup>α<sub><i>k</i></sub></sup>）：</li>
+          </ul>
+          <div class="formula">φ(<i>N</i>) = <i>N</i> × (<i>p</i><sub>1</sub>−1)/<i>p</i><sub>1</sub> × (<i>p</i><sub>2</sub>−1)/<i>p</i><sub>2</sub> × … × (<i>p</i><sub><i>k</i></sub>−1)/<i>p</i><sub><i>k</i></sub></div>
+          <p><span class="todo-badge">待补充</span> 筛法求欧拉函数（原笔记留白）</p>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>快速幂</h3><span class="pg">P5</span></div>
+          <ul>
+            <li>目标：快速求 <i>a</i><sup><i>k</i></sup> mod <i>p</i>（1 ≤ <i>a</i>, <i>p</i>, <i>k</i> ≤ 10<sup>9</sup>），复杂度 <strong><i>O</i>(log <i>k</i>)</strong> 优于 <i>O</i>(<i>k</i>)。</li>
+            <li><strong>思路</strong>：<i>a</i><sup><i>k</i></sup> = <i>a</i><sup>2<sup><i>i</i><sub>1</sub></sup> + 2<sup><i>i</i><sub>2</sub></sup> + … + 2<sup><i>i</i><sub><i>m</i></sub></sup></sup>
+              <ol>
+                <li>将 <i>k</i> 写成二进制：<i>k</i> = 2<sup><i>i</i><sub>1</sub></sup> + 2<sup><i>i</i><sub>2</sub></sup> + … + 2<sup><i>i</i><sub><i>m</i></sub></sup>。</li>
+                <li>反复平方预处理并依次累乘 <i>a</i><sup>2<sup><i>i</i><sub>1</sub></sup></sup>, …, <i>a</i><sup>2<sup><i>i</i><sub><i>m</i></sub></sup></sup> mod <i>p</i>。</li>
+              </ol>
+            </li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- 四、搜索与图论 -->
+    <section id="sec-4">
+      <h2 class="cat"><span class="cat-idx">04</span>搜索与图论</h2>
+      <div class="grid">
+        <article class="card">
+          <div class="card-hd"><h3>DFS（深度优先搜索）</h3><span class="pg">P5</span></div>
+          <div class="hl"><strong>红笔要点：</strong>核心是递归；<code>st[N]</code> 记录节点在当前分支是否被用过，<code>path[N]</code> 记录递归路径；回溯时必须<strong>“恢复现场”</strong>。</div>
+          <pre><code><span class="kw">void</span> dfs(<span class="kw">int</span> x) {            <span class="cm">// x 记录递归层数</span>
+    <span class="kw">if</span> (check(x)) { ... <span class="kw">return</span>; } <span class="cm">// 达到边界</span>
+    <span class="kw">for</span> (i in all_choices) {      <span class="cm">// 遍历所有选择</span>
+        st[i] = <span class="kw">true</span>;             <span class="cm">// opt: path[x] = i ...</span>
+        dfs(x + 1);
+        st[i] = <span class="kw">false</span>;            <span class="cm">// 恢复现场</span>
+    }
+}</code></pre>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>BFS（广度优先搜索）</h3><span class="pg">P6</span></div>
+          <div class="hl"><strong>红笔要点：</strong>用<strong>队列</strong>存候选元素，队空即止；常用于求<strong>等权边最短路</strong>——每次只扩展未遍历节点，像水波一样层层波及，首次波及即为最短距离。</div>
+          <pre><code><span class="kw">void</span> BFS() {
+    queue q;
+    q.push(init_item);
+    <span class="kw">while</span> (q.size()) {
+        <span class="kw">auto</span> t = q.front(); q.pop();
+        <span class="kw">for</span> (i in all_possibilities &amp;&amp; check(i)) {
+            opt...
+            q.push(i);
+        }
+        <span class="kw">int</span> res = Getres();
+    }
+}</code></pre>
+        </article>
+
+        <article class="card wide">
+          <div class="card-hd"><h3>图的存储：邻接表 vs 邻接矩阵（稠密图）</h3><span class="pg">P6 · P9</span></div>
+          <div class="two-col">
+            <div class="mini-box">
+              <h4>邻接表（稀疏图 / 树）</h4>
+              <pre><code><span class="kw">int</span> h[N], e[N], ne[N], idx;
+memset(h, -1, <span class="kw">sizeof</span> h);
+
+<span class="kw">void</span> add(<span class="kw">int</span> a, <span class="kw">int</span> b) {
+    e[idx] = b, ne[idx] = h[a], h[a] = idx++;
+}</code></pre>
+            </div>
+            <div class="mini-box">
+              <h4>邻接矩阵（稠密图）</h4>
+              <pre><code><span class="kw">int</span> g[N][N];
+memset(g, 0x3f, <span class="kw">sizeof</span> g); <span class="cm">// 红笔：无穷大表示不相邻</span>
+cin &gt;&gt; a &gt;&gt; b &gt;&gt; c;
+g[a][b] = min(g[a][b], c); <span class="cm">// 处理重边取最小</span></code></pre>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>树的重心（DFS）</h3><span class="pg">P8</span></div>
+          <p><strong>定义</strong>：删去重心后，剩余各连通分支中<strong>最大结点数最小</strong>。</p>
+          <ol>
+            <li>用 <code>st[N]</code> 标记已遍历点，确保无向图遍历不会回头。</li>
+            <li>关键变量：
+              <ul>
+                <li><code>res</code>：删去当前点后的最大连通块大小；</li>
+                <li><code>sum</code>：包含当前根的子树结点数；</li>
+                <li><code>n - sum</code>：当前点<strong>上方</strong>的特殊连通分支；</li>
+                <li><code>ans</code>：记录全局最小的 <code>res</code>。</li>
+              </ul>
+            </li>
+          </ol>
+          <div class="diagram">
+            <svg width="230" height="114" viewBox="0 0 230 114" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="115" cy="24" rx="92" ry="18" fill="#fef2f2" stroke="#dc2626" stroke-dasharray="4 3"/>
+              <text x="144" y="27" font-size="11" fill="#dc2626">n - sum</text>
+              <line x1="115" y1="22" x2="72" y2="52" stroke="#475569" stroke-width="1.3"/>
+              <line x1="115" y1="22" x2="152" y2="52" stroke="#475569" stroke-width="1.3"/>
+              <line x1="152" y1="52" x2="132" y2="84" stroke="#475569" stroke-width="1.3"/>
+              <line x1="152" y1="52" x2="174" y2="84" stroke="#475569" stroke-width="1.3"/>
+              <rect x="116" y="42" width="76" height="54" rx="10" fill="none" stroke="#2563eb" stroke-dasharray="4 3"/>
+              <text x="154" y="109" text-anchor="middle" font-size="10.5" fill="#2563eb">子树分支 (sum)</text>
+              <circle cx="115" cy="22" r="5" fill="#fff" stroke="#1e293b"/>
+              <circle cx="72" cy="52" r="5" fill="#fff" stroke="#1e293b"/>
+              <circle cx="152" cy="52" r="6" fill="#2563eb" stroke="#1e40af"/>
+              <text x="152" y="55" text-anchor="middle" font-size="9" fill="#fff">u</text>
+              <circle cx="132" cy="84" r="5" fill="#fff" stroke="#1e293b"/>
+              <circle cx="174" cy="84" r="5" fill="#fff" stroke="#1e293b"/>
+            </svg>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>Dijkstra 算法（稠密图最短路）</h3><span class="pg">P9</span></div>
+          <ul>
+            <li>初始化：<code>memset(d, 0x3f, sizeof d); d[1] = 0;</code></li>
+            <li>迭代 <code>n</code> 遍，每次选出未确定的最近点 <code>t</code>（用 <code>st[N]</code> 存已用过的最近点），求出各点相对 1 号点的最短距离。</li>
+            <li>松弛更新：<code>d[j] = min(d[j], d[t] + g[t][j]);</code></li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>图中点的层次</h3><span class="pg">P9</span></div>
+          <p><span class="todo-badge">待补充</span> 原笔记仅列标题（常结合邻接表 + BFS 求解）。</p>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>蒙特卡洛树搜索（MCTS）</h3><span class="pg">P7</span></div>
+          <p><span class="todo-badge">待补充</span> 原笔记仅列标题。</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 五、动态规划 -->
+    <section id="sec-5">
+      <h2 class="cat"><span class="cat-idx">05</span>动态规划（DP）</h2>
+      <div class="grid">
+        <article class="card wide">
+          <div class="card-hd"><h3>背包问题：01 背包 / 完全背包 / 多重背包</h3><span class="pg">P6</span></div>
+          <div class="hl"><strong>红笔注意：</strong>① <code>f[0]</code> 即边界初始化；② 留心迭代边界 <code>i = 0 ? 1</code>、<code>j = 0 ? 1</code>。</div>
+          <div class="formula">
+            <strong>01 背包：</strong><i>f</i>[<i>i</i>][<i>j</i>] = max(<i>f</i>[<i>i</i>−1][<i>j</i>], <i>f</i>[<i>i</i>−1][<i>j</i>−<i>v</i>] + <i>w</i>)<br>
+            <strong>完全背包：</strong><i>f</i>[<i>i</i>][<i>j</i>] = max(<i>f</i>[<i>i</i>−1][<i>j</i>], <i>f</i>[<i>i</i>][<i>j</i>−<i>v</i>] + <i>w</i>)
+          </div>
+          <div class="two-col">
+            <div class="mini-box">
+              <h4>01 背包一维优化（体积逆序）</h4>
+              <pre><code><span class="kw">for</span> (i in range)
+    <span class="kw">for</span> (j = m; j &gt;= v[i]; j--)
+        f[j] = max(f[j], f[j - v[i]] + w[i]);</code></pre>
+            </div>
+            <div class="mini-box">
+              <h4>完全背包一维优化（体积正序）</h4>
+              <pre><code><span class="kw">for</span> (i in range)
+    <span class="kw">for</span> (j = v[i]; j &lt;= m; j++)
+        f[j] = max(f[j], f[j - v[i]] + w[i]);</code></pre>
+            </div>
+          </div>
+          <p style="margin-top:8px"><strong>多重背包</strong>：朴素做法等价于暴力拆分成 <strong>01 背包</strong>问题。</p>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>数字三角形（线性 DP）</h3><span class="pg">P7</span></div>
+          <ul>
+            <li>路径类 DP 状态表示可直接用<strong>点的坐标</strong> <code>(i, j)</code>。</li>
+            <li>为避免处理左右边界，<strong>从下往上</strong>遍历，先初始化最后一行。</li>
+          </ul>
+          <div class="formula"><i>f</i>[<i>i</i>][<i>j</i>] = max(<i>f</i>[<i>i</i>+1][<i>j</i>], <i>f</i>[<i>i</i>+1][<i>j</i>+1]) + <i>w</i>[<i>i</i>][<i>j</i>]</div>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>最长上升子序列（线性 DP）</h3><span class="pg">P7</span></div>
+          <ul>
+            <li><strong>状态表示 <code>f[i]</code></strong>：集合为所有以 <code>i</code> 结尾的上升子序列；属性为 <code>Max</code>。</li>
+            <li><strong>状态计算</strong>：按倒数第二个元素位置划分为 <code>1, 2, …, i−1</code>（转移决定相对上一状态的计算）。</li>
+          </ul>
+          <pre><code><span class="kw">for</span> (<span class="kw">int</span> i = 1; i &lt;= n; i++) {
+    f[i] = 1;
+    <span class="kw">for</span> (<span class="kw">int</span> j = 1; j &lt; i; j++)
+        <span class="kw">if</span> (a[j] &lt; a[i]) f[i] = max(f[i], f[j] + 1);
+}</code></pre>
+        </article>
+
+        <article class="card wide">
+          <div class="card-hd"><h3>记忆化搜索（DFS + DP）</h3><span class="pg">P9</span></div>
+          <p>先初始化 <code>memset(f, -1, sizeof f);</code>，递归时查表避免重复计算：</p>
+          <pre><code><span class="kw">int</span> dp(<span class="kw">int</span> i, <span class="kw">int</span> j) { <span class="cm">// 注：原笔记笔误为 void，需返回 int 并写回 f[i][j]</span>
+    <span class="kw">if</span> (f[i][j] != -1) <span class="kw">return</span> f[i][j]; <span class="cm">// 记忆 f[i][j]，加速</span>
+    f[i][j] = 1;                        <span class="cm">// 初始化</span>
+    <span class="kw">for</span> (dir in 4_directions)
+        f[i][j] = max(f[i][j], dp(x, y) + 1);
+    <span class="kw">return</span> f[i][j];
+}</code></pre>
+        </article>
+      </div>
+    </section>
+
+    <!-- 六、C++ 与 STL 技巧 -->
+    <section id="sec-6">
+      <h2 class="cat"><span class="cat-idx">06</span>C++ 常用语法与 STL 技巧</h2>
+      <div class="grid">
+        <article class="card">
+          <div class="card-hd"><h3>字符串输入与比较</h3><span class="pg">P2</span></div>
+          <table>
+            <thead><tr><th>类型</th><th>输入方式</th><th>相等比较</th></tr></thead>
+            <tbody>
+              <tr><td><code>char op[]</code></td><td><code>scanf("%s", op);</code></td><td><code>strcmp(op, "push") == 0</code></td></tr>
+              <tr><td><code>string str</code></td><td><code>cin &gt;&gt; str;</code></td><td><code>str == "push"</code></td></tr>
+            </tbody>
+          </table>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>字符串头文件函数</h3><span class="pg">P9</span></div>
+          <ul>
+            <li><code>#include &lt;string&gt;</code>：<code>to_string(x)</code>、<code>length()</code> …</li>
+            <li><code>#include &lt;cstring&gt;</code>：<code>strcmp()</code>、<code>strcpy()</code>、<code>strlen()</code> …</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>保留指定小数位数</h3><span class="pg">P9</span></div>
+          <pre><code><span class="kw">#include</span> &lt;iomanip&gt;
+stringstream ss;
+ss &lt;&lt; std::fixed &lt;&lt; std::setprecision(precision) &lt;&lt; number;
+cout &lt;&lt; ss.str();</code></pre>
+        </article>
+
+        <article class="card">
+          <div class="card-hd"><h3>STL <code>reserve()</code> 性能优化</h3><span class="pg">P9</span></div>
+          <ul>
+            <li>作用：避免容器反复动态扩容分配，<strong>一次性分配好内存</strong>，节约时间。</li>
+            <li>成对概念：<code>size()</code> vs <code>capacity()</code>；<code>resize()</code> vs <code>reserve()</code>。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <div id="empty-tip">未匹配到相关笔记条目</div>
+  </main>
+</div>
+
+<script>
+  const input = document.getElementById('search');
+  const sections = [...document.querySelectorAll('main section')];
+  const emptyTip = document.getElementById('empty-tip');
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    let anyVisible = false;
+    sections.forEach(sec => {
+      let secVisible = false;
+      sec.querySelectorAll('.card').forEach(card => {
+        const hit = !q || card.textContent.toLowerCase().includes(q);
+        card.classList.toggle('hidden', !hit);
+        if (hit) secVisible = true;
+      });
+      sec.classList.toggle('hidden', !secVisible);
+      if (secVisible) anyVisible = true;
+    });
+    emptyTip.style.display = anyVisible ? 'none' : 'block';
+  });
+</script>
+</body>
+</html>
