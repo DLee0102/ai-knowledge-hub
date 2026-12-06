@@ -86,7 +86,7 @@ git push -u origin main
    - 粘贴 Token，点击 **测试连接与写入权限**，通过后点击 **保存配置**。
 4. 之后只需点击右上角 **上传 HTML**（或按快捷键 `U`），拖入 `.html` 文件或直接粘贴 Gemini 输出的源码，即可一键保存至 GitHub 仓库并自动发布！
 
-> **安全说明**：你的 Personal Access Token 仅保存在你本人浏览器的 `localStorage` 中，只用于浏览器直连 `api.github.com`，不会写入代码仓库，也不会发送到任何第三方服务器。
+> **安全说明**：你的 Personal Access Token 默认仅保存在当前标签页的 `sessionStorage` 中（关闭标签页自动清除，也可按需在设置中勾选长期保存至本机 `localStorage`），仅用于浏览器直连 `api.github.com`，绝不写入代码仓库或发送至第三方服务器；同时所有知识卡片与上传预览均运行在隔离沙箱 `iframe` 中，无法访问主站存储。
 
 ---
 

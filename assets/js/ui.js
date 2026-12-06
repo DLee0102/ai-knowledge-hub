@@ -1,18 +1,21 @@
 /**
  * UI rendering utilities, category color hashing, toast notifications,
- * and same-origin iframe outline navigation & search highlighting.
+ * and sandboxed iframe postMessage bridge for outline navigation & search highlighting.
  */
 
-import { escapeHtml, highlightText, parseQuery } from "./search.js?v=20261126-3";
+import { escapeHtml, highlightText, parseQuery } from "./search.js?v=20261206-1";
 
 const FALLBACK_COLORS = [
   "#6366f1", "#0ea5e9", "#ec4899", "#f59e0b",
   "#10b981", "#8b5cf6", "#14b8a6", "#f43f5e", "#3b82f6",
 ];
+const SAFE_HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
 export function getCategoryColor(categoryName, siteConfig) {
   const configured = (siteConfig?.categories || []).find((c) => c.name === categoryName);
-  if (configured?.color) return configured.color;
+  if (configured?.color && SAFE_HEX_COLOR_RE.test(String(configured.color).trim())) {
+    return String(configured.color).trim();
+  }
   let hash = 0;
   const str = String(categoryName || "");
   for (let i = 0; i < str.length; i++) {
@@ -272,6 +275,21 @@ export function renderBatchDeleteList(container, articles) {
 }
 
 /**
+ * Detect external http(s) / protocol-relative <script src="..."> URLs in raw HTML.
+ */
+export function detectExternalScripts(rawHtml) {
+  const matches = String(rawHtml || "").matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi);
+  const urls = [];
+  for (const m of matches) {
+    const src = (m[1] || "").trim();
+    if (/^(?:https?:)?\/\//i.test(src)) {
+      urls.push(src);
+    }
+  }
+  return Array.from(new Set(urls));
+}
+
+/**
  * Render upload queue items (single or batch).
  */
 export function renderUploadQueue(container, queue, siteConfig) {
@@ -280,6 +298,10 @@ export function renderUploadQueue(container, queue, siteConfig) {
     .map((item, idx) => {
       const sizeStr = formatBytes(item.parsed.sizeBytes);
       const wordsStr = formatWordCount(item.parsed.wordCount);
+      const extScripts = detectExternalScripts(item.rawHtml);
+      const extWarnHtml = extScripts.length
+        ? `<span class="source-pill warn" title="检测到外部脚本：${escapeHtml(extScripts.join(", "))}。阅读器与预览均已启用沙箱隔离。">含外链脚本 (${extScripts.length}) · 沙箱隔离</span>`
+        : "";
       const suggestedCats = presetCats
         .map(
           (c) =>
@@ -293,6 +315,7 @@ export function renderUploadQueue(container, queue, siteConfig) {
             <div>
               <strong>#${idx + 1} · ${escapeHtml(item.filename)}</strong>
               <span class="queue-item-meta">（${wordsStr} · ${sizeStr} · 自动识别分类与标签）</span>
+              ${extWarnHtml}
             </div>
             <div class="queue-item-actions">
               <button type="button" class="btn btn-ghost btn-sm" data-q-preview="${idx}">实时预览</button>
@@ -337,125 +360,210 @@ export function renderUploadQueue(container, queue, siteConfig) {
 }
 
 /**
- * In-iframe text highlight helper (same-origin safe).
- * Returns array of <mark> elements created.
+ * Wrap raw HTML in memory with a minimal postMessage bridge for sandboxed opaque-origin iframes.
+ * Keeps the original stored/downloaded HTML completely unmodified.
  */
-export function highlightInIframe(iframe, keyword) {
-  try {
-    const doc = iframe?.contentDocument;
-    if (!doc || !doc.body) return [];
+export function buildSandboxedReaderHtml(rawHtml, { channelToken, parentOrigin }) {
+  const html = String(rawHtml || "");
+  const safeChannel = JSON.stringify(String(channelToken || ""));
+  const safeOrigin = JSON.stringify(
+    parentOrigin && parentOrigin !== "null" ? String(parentOrigin) : "*"
+  );
 
-    // Remove previous highlights cleanly
-    doc.querySelectorAll("mark[data-akh-hl='1']").forEach((mark) => {
-      const parent = mark.parentNode;
-      if (!parent) return;
-      parent.replaceChild(doc.createTextNode(mark.textContent || ""), mark);
+  const bridgeScript = `<script data-akh-bridge="1">
+(function () {
+  var CHANNEL = ${safeChannel};
+  var PARENT_ORIGIN = ${safeOrigin};
+  var marks = [];
+  var markIdx = -1;
+
+  function clearMarks() {
+    var existing = document.querySelectorAll('mark[data-akh-hl="1"]');
+    for (var i = 0; i < existing.length; i++) {
+      var m = existing[i];
+      var parent = m.parentNode;
+      if (!parent) continue;
+      parent.replaceChild(document.createTextNode(m.textContent || ""), m);
       parent.normalize();
-    });
-
-    const query = String(keyword || "").trim();
-    if (!query) return [];
-
-    // Preserve quoted exact phrases while splitting bare terms
-    const terms = parseQuery(query).terms;
-    if (!terms.length) return [];
-
-    // Inject highlight style once
-    if (!doc.getElementById("akh-hl-style")) {
-      const style = doc.createElement("style");
-      style.id = "akh-hl-style";
-      style.textContent = `
-        mark[data-akh-hl="1"] {
-          background: #fde047 !important;
-          color: #111827 !important;
-          padding: 0 2px;
-          border-radius: 3px;
-        }
-        mark[data-akh-hl="1"].akh-hl-current {
-          background: #f97316 !important;
-          color: #ffffff !important;
-          outline: 2px solid #ea580c;
-        }
-      `;
-      (doc.head || doc.body).appendChild(style);
     }
+    marks = [];
+    markIdx = -1;
+  }
 
-    const escaped = terms
-      .sort((a, b) => b.length - a.length)
-      .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-    const regex = new RegExp(`(${escaped.join("|")})`, "gi");
+  function ensureStyle() {
+    if (document.getElementById("akh-hl-style")) return;
+    var style = document.createElement("style");
+    style.id = "akh-hl-style";
+    style.textContent =
+      'mark[data-akh-hl="1"]{background:#fde047!important;color:#111827!important;padding:0 2px;border-radius:3px;}' +
+      'mark[data-akh-hl="1"].akh-hl-current{background:#f97316!important;color:#ffffff!important;outline:2px solid #ea580c;}';
+    (document.head || document.body || document.documentElement).appendChild(style);
+  }
 
-    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, {
-      acceptNode(node) {
-        const tag = node.parentElement?.tagName;
-        if (!tag || ["SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA", "INPUT"].includes(tag)) {
+  function postStatus() {
+    try {
+      window.parent.postMessage(
+        { channel: CHANNEL, type: "akh:highlight-result", total: marks.length, index: markIdx },
+        PARENT_ORIGIN
+      );
+    } catch (_) {}
+  }
+
+  function stepHighlight(delta) {
+    if (!marks.length) {
+      markIdx = -1;
+      postStatus();
+      return;
+    }
+    if (markIdx >= 0 && marks[markIdx]) {
+      marks[markIdx].classList.remove("akh-hl-current");
+    }
+    markIdx = (markIdx + delta + marks.length) % marks.length;
+    var cur = marks[markIdx];
+    cur.classList.add("akh-hl-current");
+    cur.scrollIntoView({ behavior: "smooth", block: "center" });
+    postStatus();
+  }
+
+  function runHighlight(terms, jumpToFirst) {
+    clearMarks();
+    if (!document.body || !Array.isArray(terms) || !terms.length) {
+      postStatus();
+      return;
+    }
+    ensureStyle();
+    var escaped = terms
+      .map(function (t) { return String(t || "").trim(); })
+      .filter(Boolean)
+      .sort(function (a, b) { return b.length - a.length; })
+      .map(function (t) { return t.replace(/[.*+?^\${}()|[\\]\\\\]/g, "\\\\$&"); });
+    if (!escaped.length) {
+      postStatus();
+      return;
+    }
+    var regex = new RegExp("(" + escaped.join("|") + ")", "gi");
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        var tag = node.parentElement && node.parentElement.tagName;
+        if (!tag || tag === "SCRIPT" || tag === "STYLE" || tag === "NOSCRIPT" || tag === "TEXTAREA" || tag === "INPUT") {
           return NodeFilter.FILTER_REJECT;
         }
         return node.nodeValue && node.nodeValue.trim()
           ? NodeFilter.FILTER_ACCEPT
           : NodeFilter.FILTER_REJECT;
-      },
+      }
     });
+    var textNodes = [];
+    var cur;
+    while ((cur = walker.nextNode())) textNodes.push(cur);
 
-    const textNodes = [];
-    let current;
-    while ((current = walker.nextNode())) {
-      textNodes.push(current);
-    }
-
-    const createdMarks = [];
-    for (const node of textNodes) {
-      const val = node.nodeValue;
+    for (var i = 0; i < textNodes.length; i++) {
+      var node = textNodes[i];
+      var val = node.nodeValue;
       regex.lastIndex = 0;
       if (!regex.test(val)) continue;
-
       regex.lastIndex = 0;
-      const frag = doc.createDocumentFragment();
-      let lastIdx = 0;
-      let m;
+      var frag = document.createDocumentFragment();
+      var lastIdx = 0;
+      var m;
       while ((m = regex.exec(val)) !== null) {
-        if (m.index > lastIdx) {
-          frag.appendChild(doc.createTextNode(val.slice(lastIdx, m.index)));
-        }
-        const mark = doc.createElement("mark");
+        if (m.index > lastIdx) frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
+        var mark = document.createElement("mark");
         mark.setAttribute("data-akh-hl", "1");
         mark.textContent = m[0];
         frag.appendChild(mark);
-        createdMarks.push(mark);
+        marks.push(mark);
         lastIdx = m.index + m[0].length;
-        if (createdMarks.length >= 300) break;
+        if (marks.length >= 300) break;
       }
-      if (lastIdx < val.length) {
-        frag.appendChild(doc.createTextNode(val.slice(lastIdx)));
-      }
-      node.parentNode.replaceChild(frag, node);
-      if (createdMarks.length >= 300) break;
+      if (lastIdx < val.length) frag.appendChild(document.createTextNode(val.slice(lastIdx)));
+      if (node.parentNode) node.parentNode.replaceChild(frag, node);
+      if (marks.length >= 300) break;
     }
 
-    return createdMarks;
-  } catch {
-    return [];
+    if (marks.length && jumpToFirst) {
+      stepHighlight(1);
+    } else {
+      postStatus();
+    }
   }
+
+  function scrollToHeading(headingText) {
+    var target = String(headingText || "").trim().toLowerCase();
+    if (!target) return;
+    var els = document.querySelectorAll("h1, h2, h3, h4");
+    for (var i = 0; i < els.length; i++) {
+      var txt = (els[i].textContent || "").replace(/\\s+/g, " ").trim().toLowerCase();
+      if (txt === target || txt.indexOf(target) !== -1) {
+        els[i].scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+    }
+  }
+
+  window.addEventListener("message", function (e) {
+    if (e.source !== window.parent) return;
+    if (PARENT_ORIGIN !== "*" && e.origin !== PARENT_ORIGIN) return;
+    var data = e.data;
+    if (!data || data.channel !== CHANNEL) return;
+    if (data.type === "akh:highlight") {
+      runHighlight(data.terms, Boolean(data.jumpToFirst));
+    } else if (data.type === "akh:step-highlight") {
+      stepHighlight(Number(data.delta) || 1);
+    } else if (data.type === "akh:scroll-heading") {
+      scrollToHeading(data.heading);
+    }
+  });
+})();
+</script>`;
+
+  const lower = html.toLowerCase();
+  const bodyCloseIdx = lower.lastIndexOf("</body>");
+  if (bodyCloseIdx !== -1) {
+    return `${html.slice(0, bodyCloseIdx)}\n${bridgeScript}\n${html.slice(bodyCloseIdx)}`;
+  }
+  const htmlCloseIdx = lower.lastIndexOf("</html>");
+  if (htmlCloseIdx !== -1) {
+    return `${html.slice(0, htmlCloseIdx)}\n${bridgeScript}\n${html.slice(htmlCloseIdx)}`;
+  }
+  return `${html}\n${bridgeScript}`;
 }
 
 /**
- * Scroll same-origin iframe to a heading matching the given text.
+ * Send highlight request to the sandboxed reader iframe.
  */
-export function scrollIframeToHeading(iframe, headingText) {
-  try {
-    const doc = iframe?.contentDocument;
-    if (!doc) return false;
-    const target = headingText.trim().toLowerCase();
-    const els = doc.querySelectorAll("h1, h2, h3, h4");
-    for (const el of els) {
-      const txt = (el.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
-      if (txt === target || txt.includes(target)) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-        return true;
-      }
-    }
-  } catch {
-    // Ignore cross-origin error if any
-  }
-  return false;
+export function postReaderHighlight(iframe, channelToken, keyword, jumpToFirst = false) {
+  const win = iframe?.contentWindow;
+  if (!win || !channelToken) return false;
+  const query = String(keyword || "").trim();
+  const terms = query ? parseQuery(query).terms : [];
+  win.postMessage(
+    { channel: channelToken, type: "akh:highlight", terms, jumpToFirst: Boolean(jumpToFirst) },
+    "*"
+  );
+  return terms.length > 0;
+}
+
+/**
+ * Step to previous/next highlight match inside the sandboxed reader iframe.
+ */
+export function postReaderStepHighlight(iframe, channelToken, delta) {
+  const win = iframe?.contentWindow;
+  if (!win || !channelToken) return;
+  win.postMessage(
+    { channel: channelToken, type: "akh:step-highlight", delta: Number(delta) || 1 },
+    "*"
+  );
+}
+
+/**
+ * Ask the sandboxed reader iframe to scroll smoothly to a heading.
+ */
+export function postReaderScrollHeading(iframe, channelToken, headingText) {
+  const win = iframe?.contentWindow;
+  if (!win || !channelToken || !headingText) return;
+  win.postMessage(
+    { channel: channelToken, type: "akh:scroll-heading", heading: String(headingText) },
+    "*"
+  );
 }

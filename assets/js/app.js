@@ -2,15 +2,15 @@
  * AI Knowledge Hub — Main Application Controller
  */
 
-import { storage } from "./storage.js?v=20261126-3";
+import { storage } from "./storage.js?v=20261206-1";
 import {
   parseHtmlArticle,
   injectMetadataIntoHtml,
   buildIndexPayload,
   sanitizeFilename,
   parseTagsString,
-} from "./parser.js?v=20261126-3";
-import { searchAndFilterArticles, escapeHtml } from "./search.js?v=20261126-3";
+} from "./parser.js?v=20261206-1";
+import { searchAndFilterArticles, escapeHtml } from "./search.js?v=20261206-1";
 import {
   detectRepoFromContext,
   isConfigured,
@@ -22,7 +22,7 @@ import {
   rebuildRemoteIndex,
   encodeRepoPath,
   getGitHubFileUrl,
-} from "./github-api.js?v=20261126-3";
+} from "./github-api.js?v=20261206-1";
 import {
   getCategoryColor,
   formatDate,
@@ -35,9 +35,12 @@ import {
   renderArticlesGrid,
   renderBatchDeleteList,
   renderUploadQueue,
-  highlightInIframe,
-  scrollIframeToHeading,
-} from "./ui.js?v=20261126-3";
+  detectExternalScripts,
+  buildSandboxedReaderHtml,
+  postReaderHighlight,
+  postReaderStepHighlight,
+  postReaderScrollHeading,
+} from "./ui.js?v=20261206-1";
 
 // ============================================================================
 // Application State
@@ -71,9 +74,10 @@ const state = {
 
   activeArticleId: null,
   activeBlobUrl: null,
-  previewBlobUrl: null,
-  readerMarks: [],
-  readerMarkIdx: -1,
+  activeArticleHasExtScripts: false,
+  readerChannelToken: null,
+  readerMatchTotal: 0,
+  readerMatchIdx: -1,
   readerInfoOpen: typeof window !== "undefined" ? window.innerWidth > 960 : true,
 
   uploadQueue: [],
@@ -128,6 +132,7 @@ function ensureGitHubDefaults() {
     branch: saved.branch || detected.branch || "main",
     articlesDir: saved.articlesDir || detected.articlesDir || "articles",
     token: saved.token || "",
+    tokenStorage: saved.tokenStorage || "session",
   };
   state.githubConfig = merged;
   if (!saved.owner && merged.owner) {
@@ -260,7 +265,7 @@ function populateCategoryDatalist() {
     if (art.category) set.add(art.category);
   }
   dl.innerHTML = Array.from(set)
-    .map((name) => `<option value="${name.replace(/"/g, "&quot;")}"></option>`)
+    .map((name) => `<option value="${escapeHtml(name)}"></option>`)
     .join("");
 }
 
@@ -427,17 +432,29 @@ function revokeActiveBlobUrl() {
   }
 }
 
+function createChannelToken() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 async function resolveArticleHtmlSource(article) {
   const cached = await storage.getArticleRecord(article.id);
   if (cached && cached.html) {
-    return { type: "html", html: cached.html };
+    return { html: cached.html, externalUrl: null };
   }
 
   const relUrl = encodeRepoPath(article.path);
   try {
-    const headRes = await fetch(relUrl, { method: "HEAD", cache: "no-cache" });
-    if (headRes.ok) {
-      return { type: "url", url: relUrl };
+    const res = await fetch(relUrl, { cache: "no-cache" });
+    if (res.ok) {
+      return { html: await res.text(), externalUrl: relUrl };
     }
   } catch {
     // Fallback below
@@ -447,13 +464,13 @@ async function resolveArticleHtmlSource(article) {
   if (hasRepoInfo(state.githubConfig)) {
     try {
       const rawHtml = await fetchRemoteRawFile(state.githubConfig, article.path);
-      return { type: "html", html: rawHtml };
+      return { html: rawHtml, externalUrl: null };
     } catch {
       // Ignore and try direct URL
     }
   }
 
-  return { type: "url", url: relUrl };
+  return { html: null, externalUrl: relUrl };
 }
 
 async function openArticleReader(id) {
@@ -464,9 +481,12 @@ async function openArticleReader(id) {
     return;
   }
 
+  const channelToken = createChannelToken();
   state.activeArticleId = id;
-  state.readerMarks = [];
-  state.readerMarkIdx = -1;
+  state.readerChannelToken = channelToken;
+  state.readerMatchTotal = 0;
+  state.readerMatchIdx = -1;
+  state.activeArticleHasExtScripts = false;
 
   openMobileSidebar(false);
   document.getElementById("libraryView").classList.add("hidden");
@@ -528,10 +548,10 @@ async function openArticleReader(id) {
     <dt>体积</dt><dd>${formatBytes(article.sizeBytes)}</dd>
     <dt>更新</dt><dd>${formatDate(article.updatedAt || article.createdAt)}</dd>
     <dt>路径</dt><dd><code>${escapeHtml(article.path)}</code></dd>
-    ${ghFileUrl ? `<dt>源码</dt><dd><a href="${escapeHtml(ghFileUrl)}" target="_blank" rel="noopener">在 GitHub 查看</a></dd>` : ""}
+    ${ghFileUrl ? `<dt>源码</dt><dd><a href="${escapeHtml(ghFileUrl)}" target="_blank" rel="noopener noreferrer">在 GitHub 查看</a></dd>` : ""}
   `;
 
-  // Load iframe content
+  // Load sandboxed iframe content
   const loadingEl = document.getElementById("readerLoading");
   const iframe = document.getElementById("readerFrame");
   const externalBtn = document.getElementById("readerExternalBtn");
@@ -540,18 +560,15 @@ async function openArticleReader(id) {
   revokeActiveBlobUrl();
 
   const resolved = await resolveArticleHtmlSource(article);
-  if (state.activeArticleId !== id) return; // User navigated away
+  if (state.activeArticleId !== id || state.readerChannelToken !== channelToken) return; // User navigated away
 
-  let srcUrl = "";
-  if (resolved.type === "html") {
+  let externalUrl = resolved.externalUrl || "";
+  if (!externalUrl && resolved.html !== null) {
     const blob = new Blob([resolved.html], { type: "text/html;charset=utf-8" });
     state.activeBlobUrl = URL.createObjectURL(blob);
-    srcUrl = state.activeBlobUrl;
-  } else {
-    srcUrl = resolved.url;
+    externalUrl = state.activeBlobUrl;
   }
-
-  externalBtn.href = srcUrl;
+  externalBtn.href = externalUrl || encodeRepoPath(article.path);
 
   const findInput = document.getElementById("readerFindInput");
   const cleanedSearch = state.query
@@ -561,20 +578,36 @@ async function openArticleReader(id) {
   document.getElementById("readerFindCount").textContent = "";
 
   iframe.onload = () => {
+    if (state.readerChannelToken !== channelToken) return;
     loadingEl.classList.add("hidden");
     if (findInput.value.trim()) {
       runReaderFind(findInput.value.trim(), true);
     }
   };
-  iframe.src = srcUrl;
+
+  if (resolved.html !== null) {
+    state.activeArticleHasExtScripts = detectExternalScripts(resolved.html).length > 0;
+    iframe.srcdoc = buildSandboxedReaderHtml(resolved.html, {
+      channelToken,
+      parentOrigin: window.location.origin,
+    });
+  } else {
+    iframe.removeAttribute("srcdoc");
+    iframe.src = externalBtn.href;
+  }
 }
 
 function closeArticleReader(updateHash = true) {
   state.activeArticleId = null;
+  state.readerChannelToken = null;
+  state.readerMatchTotal = 0;
+  state.readerMatchIdx = -1;
+  state.activeArticleHasExtScripts = false;
   revokeActiveBlobUrl();
   const iframe = document.getElementById("readerFrame");
   if (iframe) {
     iframe.onload = null;
+    iframe.removeAttribute("srcdoc");
     iframe.src = "about:blank";
   }
   const readerView = document.getElementById("readerView");
@@ -591,42 +624,52 @@ function updateReaderFavBtn() {
   btn.classList.toggle("active", Boolean(isFav));
 }
 
+function handleReaderBridgeMessage(event) {
+  const iframe = document.getElementById("readerFrame");
+  if (!iframe || event.source !== iframe.contentWindow) return;
+  const data = event.data;
+  if (!data || typeof data !== "object" || data.channel !== state.readerChannelToken) return;
+
+  if (data.type === "akh:highlight-result") {
+    const total = Number.isInteger(data.total) && data.total >= 0 ? data.total : 0;
+    const index = Number.isInteger(data.index) ? data.index : -1;
+    state.readerMatchTotal = total;
+    state.readerMatchIdx = index;
+
+    const countEl = document.getElementById("readerFindCount");
+    const keyword = document.getElementById("readerFindInput")?.value.trim() || "";
+    if (!keyword) {
+      countEl.textContent = "";
+    } else if (total === 0) {
+      countEl.textContent = "0/0";
+    } else if (index >= 0 && index < total) {
+      countEl.textContent = `${index + 1}/${total}`;
+    } else {
+      countEl.textContent = `0/${total}`;
+    }
+  }
+}
+
 function runReaderFind(keyword, jumpToFirst = false) {
   const iframe = document.getElementById("readerFrame");
   const countEl = document.getElementById("readerFindCount");
-  state.readerMarks = highlightInIframe(iframe, keyword);
-  state.readerMarkIdx = -1;
+  state.readerMatchTotal = 0;
+  state.readerMatchIdx = -1;
 
-  if (!keyword.trim()) {
+  const hasTerms = postReaderHighlight(iframe, state.readerChannelToken, keyword, jumpToFirst);
+  if (!hasTerms) {
     countEl.textContent = "";
-    return;
-  }
-  if (!state.readerMarks.length) {
-    countEl.textContent = "0/0";
-    return;
-  }
-  if (jumpToFirst) {
-    stepReaderFind(1);
-  } else {
-    countEl.textContent = `0/${state.readerMarks.length}`;
   }
 }
 
 function stepReaderFind(delta) {
-  const marks = state.readerMarks;
+  const iframe = document.getElementById("readerFrame");
   const countEl = document.getElementById("readerFindCount");
-  if (!marks.length) {
+  if (!state.readerMatchTotal) {
     countEl.textContent = "";
     return;
   }
-  if (state.readerMarkIdx >= 0 && marks[state.readerMarkIdx]) {
-    marks[state.readerMarkIdx].classList.remove("akh-hl-current");
-  }
-  state.readerMarkIdx = (state.readerMarkIdx + delta + marks.length) % marks.length;
-  const current = marks[state.readerMarkIdx];
-  current.classList.add("akh-hl-current");
-  current.scrollIntoView({ behavior: "smooth", block: "center" });
-  countEl.textContent = `${state.readerMarkIdx + 1}/${marks.length}`;
+  postReaderStepHighlight(iframe, state.readerChannelToken, delta);
 }
 
 async function getRawHtmlForArticle(article) {
@@ -1358,6 +1401,19 @@ async function confirmBatchDelete() {
 // GitHub Settings Modal & Remote Maintenance
 // ============================================================================
 
+function updateTokenStorageHint() {
+  const hint = document.getElementById("tokenStorageHint");
+  const remember = Boolean(document.getElementById("ghRememberToken")?.checked);
+  if (!hint) return;
+  if (remember) {
+    hint.innerHTML =
+      `提示：已选择长期保存在本机 <code>localStorage</code>（仅限个人可信设备）。所有知识卡片均在沙箱 <code>iframe</code> 中隔离渲染；若同账号部署了其他 <code>*.github.io</code> 页面，建议取消勾选以切换为仅当前标签页会话保存。`;
+  } else {
+    hint.innerHTML =
+      `安全说明：Token 默认仅保存在当前标签页的 <code>sessionStorage</code>（关闭标签页自动清除，且与新标签页及其他 <code>*.github.io</code> 项目隔离），仅用于直连 <code>api.github.com</code>；所有知识卡片均在沙箱 <code>iframe</code> 中隔离渲染。建议创建 <strong>Fine-Grained PAT</strong>，只授权当前单个仓库的 <code>Contents: Read and write</code> 权限。`;
+  }
+}
+
 function openSettingsModal() {
   const cfg = state.githubConfig;
   document.getElementById("ghOwner").value = cfg.owner || "";
@@ -1367,6 +1423,8 @@ function openSettingsModal() {
   document.getElementById("ghToken").value = cfg.token || "";
   document.getElementById("ghToken").type = "password";
   document.getElementById("toggleTokenVisBtn").textContent = "显示";
+  document.getElementById("ghRememberToken").checked = cfg.tokenStorage === "local";
+  updateTokenStorageHint();
   document.getElementById("connStatus").classList.add("hidden");
   document.getElementById("rebuildProgress").classList.add("hidden");
   openModal("settingsModal");
@@ -1379,6 +1437,7 @@ function readSettingsForm() {
     branch: document.getElementById("ghBranch").value.trim() || "main",
     articlesDir: document.getElementById("ghArticlesDir").value.trim().replace(/^\/+|\/+$/g, "") || "articles",
     token: document.getElementById("ghToken").value.trim(),
+    tokenStorage: document.getElementById("ghRememberToken")?.checked ? "local" : "session",
   };
 }
 
@@ -1490,10 +1549,12 @@ function openModal(id) {
 
 function closeModal(id) {
   document.getElementById(id)?.classList.add("hidden");
-  if (id === "previewModal" && state.previewBlobUrl) {
-    URL.revokeObjectURL(state.previewBlobUrl);
-    state.previewBlobUrl = null;
-    document.getElementById("previewFrame").src = "about:blank";
+  if (id === "previewModal") {
+    const frame = document.getElementById("previewFrame");
+    if (frame) {
+      frame.removeAttribute("srcdoc");
+      frame.src = "about:blank";
+    }
   }
 }
 
@@ -1580,6 +1641,7 @@ function toggleNavigationSidebar() {
 
 function bindEvents() {
   window.addEventListener("hashchange", handleHashRoute);
+  window.addEventListener("message", handleReaderBridgeMessage);
 
   // Navigation sidebar toggle (desktop collapse + mobile drawer)
   document.getElementById("mobileMenuBtn").addEventListener("click", toggleNavigationSidebar);
@@ -1790,6 +1852,18 @@ function bindEvents() {
     if (state.activeArticleId) openEditModal(state.activeArticleId);
   });
   document.getElementById("readerDownloadBtn").addEventListener("click", downloadCurrentArticle);
+  document.getElementById("readerExternalBtn").addEventListener("click", (e) => {
+    if (
+      state.activeArticleHasExtScripts &&
+      state.githubConfig.token &&
+      state.githubConfig.tokenStorage === "local"
+    ) {
+      const ok = window.confirm(
+        "安全提示：该 HTML 包含外部脚本，且你当前选择将 GitHub Token 长期保存在 localStorage。\n在新标签页直接打开将脱离阅读器沙箱并与本站同源。\n\n建议在「GitHub 配置」中改用仅当前标签页会话保存，或直接在本站沙箱阅读器内查看。\n仍要在新标签页打开吗？"
+      );
+      if (!ok) e.preventDefault();
+    }
+  });
   document.getElementById("readerInfoBtn").addEventListener("click", () => {
     state.readerInfoOpen = !state.readerInfoOpen;
     document.getElementById("readerSidePanel").classList.toggle("hidden", !state.readerInfoOpen);
@@ -1823,7 +1897,11 @@ function bindEvents() {
     const article = state.articles.find((a) => a.id === state.activeArticleId);
     const heading = article?.headings?.[Number(btn.dataset.outlineIdx)];
     if (heading) {
-      scrollIframeToHeading(document.getElementById("readerFrame"), heading);
+      postReaderScrollHeading(
+        document.getElementById("readerFrame"),
+        state.readerChannelToken,
+        heading
+      );
     }
   });
   document.getElementById("readerTags").addEventListener("click", (e) => {
@@ -1917,11 +1995,9 @@ function bindEvents() {
     if (prevBtn) {
       const item = state.uploadQueue[Number(prevBtn.dataset.qPreview)];
       if (!item) return;
-      if (state.previewBlobUrl) URL.revokeObjectURL(state.previewBlobUrl);
-      const blob = new Blob([item.rawHtml], { type: "text/html;charset=utf-8" });
-      state.previewBlobUrl = URL.createObjectURL(blob);
-      document.getElementById("previewModalTitle").textContent = `预览：${item.title || item.filename}`;
-      document.getElementById("previewFrame").src = state.previewBlobUrl;
+      document.getElementById("previewModalTitle").textContent = `预览（沙箱隔离）：${item.title || item.filename}`;
+      const previewFrame = document.getElementById("previewFrame");
+      previewFrame.srcdoc = item.rawHtml;
       openModal("previewModal");
     }
   });
@@ -1945,6 +2021,7 @@ function bindEvents() {
     input.type = show ? "text" : "password";
     btn.textContent = show ? "隐藏" : "显示";
   });
+  document.getElementById("ghRememberToken").addEventListener("change", updateTokenStorageHint);
   document.getElementById("autoDetectRepoBtn").addEventListener("click", () => {
     const detected = detectRepoFromContext(state.siteConfig);
     if (detected.owner && detected.repo) {
@@ -1962,7 +2039,8 @@ function bindEvents() {
     storage.clearGitHubToken();
     state.githubConfig = storage.getGitHubConfig();
     updateGitHubStatusUI();
-    setConnAlert("已从当前浏览器清除 GitHub Token。", "success");
+    updateUploadFooterStatus();
+    setConnAlert("已从当前浏览器清除 GitHub Token（含会话与本地存储）。", "success");
   });
   document.getElementById("saveSettingsBtn").addEventListener("click", () => {
     const cfg = readSettingsForm();
@@ -1971,7 +2049,13 @@ function bindEvents() {
     updateGitHubStatusUI();
     updateUploadFooterStatus();
     closeModal("settingsModal");
-    showToast("GitHub 配置已保存到当前浏览器。", "success");
+    const modeLabel =
+      cfg.token && cfg.tokenStorage === "local"
+        ? "Token 已长期保存至本机浏览器"
+        : cfg.token
+          ? "Token 仅保存在当前标签页会话中"
+          : "GitHub 仓库配置已保存";
+    showToast(`${modeLabel}。`, "success");
   });
   document.getElementById("pullRemoteIndexBtn").addEventListener("click", handlePullRemoteIndex);
   document.getElementById("rebuildRemoteIndexBtn").addEventListener("click", handleRebuildRemoteIndex);

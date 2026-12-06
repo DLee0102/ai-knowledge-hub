@@ -1,17 +1,24 @@
 /**
- * Local storage & IndexedDB persistence layer.
- * - localStorage: theme, GitHub settings, favorites, view preferences.
+ * Local storage, session storage & IndexedDB persistence layer.
+ * - localStorage: theme, non-secret GitHub repo settings, favorites, view preferences, opt-in persistent PAT.
+ * - sessionStorage: default GitHub PAT storage (cleared when tab closes, isolated from other tabs).
  * - IndexedDB: full HTML content for local-only articles and instant post-upload preview cache.
  */
 
 const LS_KEYS = {
   THEME: "akh_theme",
   GITHUB: "akh_github_config",
+  GITHUB_TOKEN_LOCAL: "akh_github_token_local",
+  GITHUB_TOKEN_MODE: "akh_github_token_mode",
   FAVORITES: "akh_favorites",
   VIEW_MODE: "akh_view_mode",
   TAG_MODE: "akh_tag_mode",
   SORT_BY: "akh_sort_by",
   SIDEBAR_COLLAPSED: "akh_sidebar_collapsed",
+};
+
+const SS_KEYS = {
+  GITHUB_TOKEN_SESSION: "akh_github_token_session",
 };
 
 const IDB_NAME = "ai_knowledge_hub_db";
@@ -62,6 +69,59 @@ function writeLS(key, value) {
   }
 }
 
+function removeLS(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function readSS(key, fallback = "") {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (raw === null) return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeSS(key, value) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore quota or privacy mode errors
+  }
+}
+
+function removeSS(key) {
+  try {
+    sessionStorage.removeItem(key);
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function migrateLegacyTokenIfNeeded(rawCfg) {
+  if (!rawCfg || typeof rawCfg !== "object" || !Object.prototype.hasOwnProperty.call(rawCfg, "token")) {
+    return;
+  }
+  const legacyToken = String(rawCfg.token || "").trim();
+  const cleanMeta = {
+    owner: String(rawCfg.owner || "").trim(),
+    repo: String(rawCfg.repo || "").trim(),
+    branch: String(rawCfg.branch || "main").trim() || "main",
+    articlesDir: String(rawCfg.articlesDir || "articles").trim().replace(/^\/+|\/+$/g, "") || "articles",
+  };
+  writeLS(LS_KEYS.GITHUB, cleanMeta);
+  if (legacyToken) {
+    // Preserve existing user's saved PAT while separating it from repo metadata
+    writeLS(LS_KEYS.GITHUB_TOKEN_LOCAL, legacyToken);
+    writeLS(LS_KEYS.GITHUB_TOKEN_MODE, "local");
+  }
+}
+
 export const storage = {
   getTheme() {
     return readLS(LS_KEYS.THEME, "system");
@@ -70,28 +130,72 @@ export const storage = {
     writeLS(LS_KEYS.THEME, theme);
   },
 
+  getTokenStorageMode() {
+    const mode = readLS(LS_KEYS.GITHUB_TOKEN_MODE, "session");
+    return mode === "local" ? "local" : "session";
+  },
+
   getGitHubConfig() {
-    return readLS(LS_KEYS.GITHUB, {
+    const rawCfg = readLS(LS_KEYS.GITHUB, {
       owner: "",
       repo: "",
       branch: "main",
       articlesDir: "articles",
-      token: "",
     });
+    migrateLegacyTokenIfNeeded(rawCfg);
+
+    const mode = this.getTokenStorageMode();
+    const token =
+      mode === "local"
+        ? String(readLS(LS_KEYS.GITHUB_TOKEN_LOCAL, "") || "")
+        : String(readSS(SS_KEYS.GITHUB_TOKEN_SESSION, "") || "");
+
+    return {
+      owner: String(rawCfg?.owner || "").trim(),
+      repo: String(rawCfg?.repo || "").trim(),
+      branch: String(rawCfg?.branch || "main").trim() || "main",
+      articlesDir: String(rawCfg?.articlesDir || "articles").trim().replace(/^\/+|\/+$/g, "") || "articles",
+      token: token.trim(),
+      tokenStorage: mode,
+    };
   },
+
   setGitHubConfig(cfg) {
+    const mode = cfg.tokenStorage === "local" || cfg.tokenStorage === "session"
+      ? cfg.tokenStorage
+      : this.getTokenStorageMode();
+    const token = String(cfg.token || "").trim();
+
     writeLS(LS_KEYS.GITHUB, {
       owner: (cfg.owner || "").trim(),
       repo: (cfg.repo || "").trim(),
       branch: (cfg.branch || "main").trim() || "main",
       articlesDir: (cfg.articlesDir || "articles").trim().replace(/^\/+|\/+$/g, "") || "articles",
-      token: (cfg.token || "").trim(),
     });
+    writeLS(LS_KEYS.GITHUB_TOKEN_MODE, mode);
+
+    if (!token) {
+      removeSS(SS_KEYS.GITHUB_TOKEN_SESSION);
+      removeLS(LS_KEYS.GITHUB_TOKEN_LOCAL);
+    } else if (mode === "local") {
+      writeLS(LS_KEYS.GITHUB_TOKEN_LOCAL, token);
+      removeSS(SS_KEYS.GITHUB_TOKEN_SESSION);
+    } else {
+      writeSS(SS_KEYS.GITHUB_TOKEN_SESSION, token);
+      removeLS(LS_KEYS.GITHUB_TOKEN_LOCAL);
+    }
   },
+
   clearGitHubToken() {
+    removeSS(SS_KEYS.GITHUB_TOKEN_SESSION);
+    removeLS(LS_KEYS.GITHUB_TOKEN_LOCAL);
     const cur = this.getGitHubConfig();
-    cur.token = "";
-    this.setGitHubConfig(cur);
+    writeLS(LS_KEYS.GITHUB, {
+      owner: cur.owner,
+      repo: cur.repo,
+      branch: cur.branch,
+      articlesDir: cur.articlesDir,
+    });
   },
 
   getFavorites() {

@@ -34,8 +34,9 @@ Guidelines for AI coding agents working in `ai-knowledge-hub`.
    - All local CSS/JS references in `index.html` and relative ES module imports in `assets/js/*.js` MUST retain a `?v=<tag>` query parameter so `.github/workflows/deploy.yml` can stamp `?v=<GITHUB_SHA>` on deploy. Bump the tag consistently when modifying frontend assets.
 4. **Security & Isolation**
    - Never commit GitHub tokens, PATs, or credentials to the repository.
+   - Keep GitHub PAT storage in `sessionStorage` by default (opt-in `localStorage` via Settings), never bundled inside non-secret repo config.
    - Escape all untrusted/dynamic text with `escapeHtml()` before interpolating into `innerHTML`.
-   - Always render knowledge articles inside `#readerFrame` to keep page styles and scripts isolated.
+   - Always render knowledge articles and upload previews inside sandboxed opaque-origin iframes (`#readerFrame`, `#previewFrame` with `sandbox` and **without** `allow-same-origin`), communicating search highlight and outline scrolling over `postMessage`.
 5. **Atomic Writes & CDN Resilience**
    - Multi-file GitHub writes (add, edit, batch delete) must go through `commitAtomicChanges()` together with updated `data/index.json`, and maintain `IndexedDB` `synced-cache` / `deleted: true` tombstones to bridge GitHub Pages deployment latency.
 
