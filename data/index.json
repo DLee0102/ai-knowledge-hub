@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T13:05:35Z",
+  "generatedAt": "2026-12-09T13:05:50Z",
   "totalCount": 8,
   "categories": [
     {
@@ -12,11 +12,11 @@
       "count": 2
     },
     {
-      "name": "训练与微调",
+      "name": "AI 工程与评测",
       "count": 1
     },
     {
-      "name": "AI 工程与评测",
+      "name": "训练与微调",
       "count": 1
     }
   ],
