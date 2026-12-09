@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>从抛硬币理解极大似然估计与贝叶斯推断</title>
+<script>
+  window.MathJax = { tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] }, svg: { fontCache: 'global' } };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<style>
+:root{--ink:#1f2937;--muted:#5b6472;--blue:#2457a7;--blue2:#eaf1fb;--line:#dbe2ea;--paper:#ffffff;--bg:#f3f6fa;--gold:#fff6df;--green:#eaf7f0;}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.78}
+.wrapper{max-width:1120px;margin:0 auto;padding:28px 22px 60px}
+.hero{background:linear-gradient(135deg,#173d75,#2c67b5);color:#fff;border-radius:22px;padding:38px 42px;box-shadow:0 12px 30px rgba(24,55,100,.16)}
+.hero .eyebrow{font-size:13px;letter-spacing:.12em;opacity:.82}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.25;margin:10px 0 14px}
+.hero p{max-width:850px;margin:0;color:#eaf1fb;font-size:17px}
+.meta{margin-top:20px;font-size:13px;color:#d9e6fa}
+.layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:24px;margin-top:24px;align-items:start}
+nav{position:sticky;top:18px;background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px 16px;max-height:calc(100vh - 36px);overflow:auto}
+nav strong{display:block;margin:0 0 10px;color:#233b5c}
+nav a{display:block;text-decoration:none;color:#4b5c73;font-size:14px;padding:6px 8px;border-radius:8px}
+nav a:hover{background:var(--blue2);color:var(--blue)}
+main{min-width:0}
+section{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:28px 30px;margin-bottom:20px;box-shadow:0 3px 12px rgba(20,40,70,.035)}
+h2{font-size:25px;line-height:1.35;margin:0 0 16px;color:#173d75}
+h3{font-size:19px;margin:24px 0 10px;color:#263d5d}
+p{margin:10px 0}
+.lead{font-size:17px;color:#34445b}
+.callout{padding:14px 17px;border-left:4px solid var(--blue);background:var(--blue2);border-radius:8px;margin:16px 0}
+.note{padding:13px 16px;background:var(--gold);border:1px solid #f1dfaa;border-radius:10px;margin:16px 0}
+.good{padding:13px 16px;background:var(--green);border:1px solid #cce9d7;border-radius:10px;margin:16px 0}
+.math{overflow-x:auto;padding:8px 0}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+th{background:#f0f4f9;color:#294260}
+.small{font-size:13px;color:var(--muted)}
+figure{margin:18px 0;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fcfdff}
+figure svg{display:block;width:100%;height:auto;max-width:760px;margin:auto}
+figcaption{text-align:center;color:var(--muted);font-size:13px;margin-top:8px}
+.steps{counter-reset:step;list-style:none;padding:0}
+.steps li{counter-increment:step;position:relative;padding:2px 0 16px 42px}
+.steps li:before{content:counter(step);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;text-align:center;line-height:28px;font-weight:700}
+.footer{color:var(--muted);text-align:center;font-size:13px;padding:18px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}nav{position:relative;top:auto;max-height:none;display:grid;grid-template-columns:1fr 1fr;gap:2px}nav strong{grid-column:1/-1}.hero{padding:28px 24px}section{padding:23px 20px}}
+@media(max-width:520px){.wrapper{padding:14px 12px 40px}nav{grid-template-columns:1fr}h2{font-size:22px}section{padding:20px 16px}}
+@media print{body{background:#fff}.wrapper{max-width:none;padding:0}.hero{box-shadow:none;border-radius:0}nav{display:none}.layout{display:block}section{break-inside:avoid;box-shadow:none;margin-bottom:12px}.hero{break-after:avoid}}
+</style>
+  <meta name="ai-title" content="从抛硬币理解极大似然估计与贝叶斯推断" />
+  <meta name="ai-category" content="数学与基础理论" />
+  <meta name="description" content="围绕抛硬币例子，系统总结极大似然估计、贝叶斯估计、概率密度、联合分布、微积分基本定理、Beta分布与平方损失函数。" />
+  <meta name="ai-created" content="2026-12-09T13:05:30Z" />
+  <meta name="ai-updated" content="2026-12-09T13:05:34Z" />
+</head>
+<body>
+<div class="wrapper">
+<header class="hero">
+  <div class="eyebrow">统计学入门 · 教学总结</div>
+  <h1>从抛硬币理解极大似然估计与贝叶斯推断</h1>
+  <p>把前面关于 MLE、贝叶斯公式、概率密度、联合分布、微积分基本定理、Beta 分布和平方损失函数的问答，整理成一份连贯的学习讲义。贯穿全文的例子是：抛硬币 10 次，观察到 7 次正面、3 次反面。</p>
+  <div class="meta">核心路线：数据 → 似然 → 先验与后验 → 参数估计 → 损失函数</div>
+</header>
+<div class="layout">
+<nav aria-label="目录">
+  <strong>本文目录</strong>
+  <a href="#symbols">0. 先统一符号</a>
+  <a href="#mle">1. 极大似然估计</a>
+  <a href="#bayes">2. 贝叶斯估计</a>
+  <a href="#density">3. 什么是概率密度</a>
+  <a href="#beta">4. Beta 分布与后验</a>
+  <a href="#joint">5. 联合分布怎么来</a>
+  <a href="#ftc">6. 微积分基本定理</a>
+  <a href="#parameter">7. 参数为什么也有分布</a>
+  <a href="#loss">8. 平方损失函数</a>
+  <a href="#compare">9. 三种估计方法比较</a>
+  <a href="#check">10. 易错点与自测</a>
+</nav>
+<main>
+<section id="symbols">
+<h2>0. 先统一符号：谁是随机变量，谁是参数？</h2>
+<p class="lead">抛硬币时，真正容易混淆的是“抛出来的结果”和“硬币正面朝上的概率”。我们把它们分开记。</p>
+<table>
+<tr><th>符号</th><th>含义</th><th>模型中的角色</th></tr>
+<tr><td>\(X_i\)</td><td>第 \(i\) 次抛掷结果，正面记为 1，反面记为 0</td><td>离散随机变量</td></tr>
+<tr><td>\(\Theta\)</td><td>硬币正面朝上的真实概率</td><td>贝叶斯模型中的未知参数随机变量</td></tr>
+<tr><td>\(p\)</td><td>\(\Theta\) 的一个具体取值</td><td>参数取值，范围为 \([0,1]\)</td></tr>
+<tr><td>\(D\)</td><td>观察到的数据：10 次中 7 次正面、3 次反面</td><td>已观察到的样本</td></tr>
+</table>
+<div class="note"><strong>重要：</strong>在通常的硬币模型里，硬币的真实正面概率并不会因为我们观察数据而物理改变。贝叶斯方法把未知参数 \(\Theta\) 建模为随机变量，是为了表达“我们对它究竟是多少还不确定”。</div>
+<p>给定参数取值 \(p\) 时，每次抛掷满足：</p>
+<div class="math">\[X_i\mid \Theta=p\sim\operatorname{Bernoulli}(p)\]</div>
+</section>
+
+<section id="mle">
+<h2>1. 极大似然估计（MLE）：找最能解释数据的参数</h2>
+<p>假设硬币正面概率是未知常数 \(p\)。抛 10 次，观察到 7 次正面、3 次反面。我们希望找一个 \(p\)，使这组观测数据在该参数下最容易出现。</p>
+<h3>1.1 写出似然函数</h3>
+<p>若把具体的正反面顺序也视为已知，则独立抛掷给出：</p>
+<div class="math">\[L(p)=P(D\mid p)=p^7(1-p)^3,\qquad 0\le p\le1.\]</div>
+<p>如果只记录“10 次里恰好 7 次正面”，二项分布似然会多一个组合数：</p>
+<div class="math">\[L(p)=\binom{10}{7}p^7(1-p)^3.\]</div>
+<p>组合数 \(\binom{10}{7}\) 与 \(p\) 无关，因此不会改变使似然最大的 \(p\)，在贝叶斯后验归一化时也会抵消。</p>
+<h3>1.2 最大化似然</h3>
+<p>取对数不改变最大值所在的位置：</p>
+<div class="math">\[\ell(p)=\log L(p)=7\log p+3\log(1-p).\]</div>
+<p>求导并令其为零：</p>
+<div class="math">\[\frac{d\ell}{dp}=\frac7p-\frac3{1-p}=0\quad\Longrightarrow\quad 7(1-p)=3p.\]</div>
+<div class="good"><strong>结果：</strong>\(\displaystyle \hat p_{\rm MLE}=\frac7{10}=0.7\)。也就是样本中正面的比例。</div>
+<p class="small">检查最大值：二阶导数 \(\ell''(p)=-7/p^2-3/(1-p)^2&lt;0\)，所以该驻点确实是最大值点。</p>
+</section>
+
+<section id="bayes">
+<h2>2. 贝叶斯估计：先验 × 似然 → 后验</h2>
+<p>贝叶斯方法不只问“哪个参数最能解释数据”，还会在观察数据之前，先描述我们对参数的已有认识，再用数据更新它。</p>
+<h3>2.1 贝叶斯公式</h3>
+<div class="math">\[\boxed{f_\Theta(p\mid D)=\frac{P(D\mid\Theta=p)f_\Theta(p)}{P(D)}}\]</div>
+<ul>
+<li><strong>先验密度</strong> \(f_\Theta(p)\)：观察数据前，对参数的概率分布。</li>
+<li><strong>似然</strong> \(P(D\mid\Theta=p)\)：假设参数等于 \(p\)，观察到数据 \(D\) 的概率。</li>
+<li><strong>后验密度</strong> \(f_\Theta(p\mid D)\)：观察数据后，对参数的更新分布。</li>
+<li><strong>边缘概率</strong> \(P(D)\)：归一化因子，使后验密度积分为 1。</li>
+</ul>
+<h3>2.2 选择均匀先验</h3>
+<p>先假设实验前对 \(p\in[0,1]\) 没有特别偏好，采用均匀先验：</p>
+<div class="math">\[\Theta\sim\operatorname{Uniform}(0,1),\qquad f_\Theta(p)=1\quad(0\le p\le1).\]</div>
+<p>这是一项建模选择，而不是由 7 次正面、3 次反面推出来的事实。</p>
+<h3>2.3 计算归一化常数</h3>
+<div class="math">\[P(D)=\int_0^1P(D\mid\Theta=p)f_\Theta(p)\,dp=\int_0^1p^7(1-p)^3\,dp=\frac1{1320}.\]</div>
+<p>因此后验密度为：</p>
+<div class="math">\[\boxed{f_\Theta(p\mid D)=1320p^7(1-p)^3,\quad 0\le p\le1.}\]</div>
+<p>验证它是合法密度：它非负，而且 \(\int_0^1 1320p^7(1-p)^3\,dp=1\)。</p>
+</section>
+
+<section id="density">
+<h2>3. 什么是概率密度函数？</h2>
+<p class="lead">概率密度的“高度”本身不是概率；连续随机变量落在一个区间内的概率，才是密度曲线下的面积。</p>
+<h3>3.1 离散概率与连续概率</h3>
+<table>
+<tr><th></th><th>离散型</th><th>连续型</th></tr>
+<tr><td>例子</td><td>骰子点数</td><td>身高、温度、参数 \(\Theta\)</td></tr>
+<tr><td>单点概率</td><td>可以大于 0</td><td>通常 \(P(X=x)=0\)</td></tr>
+<tr><td>计算方式</td><td>求某个点的概率</td><td>对密度积分，求区间概率</td></tr>
+</table>
+<h3>3.2 概率密度的定义和性质</h3>
+<div class="math">\[P(a\le X\le b)=\int_a^b f_X(x)\,dx.\]</div>
+<p>概率密度必须满足：</p>
+<div class="math">\[f_X(x)\ge0,\qquad \int_{-\infty}^{+\infty}f_X(x)\,dx=1.\]</div>
+<h3>3.3 一个简单例子</h3>
+<p>若 \(X\sim U(0,5)\)，那么 \(f_X(x)=0.2\)（在区间外为 0）。于是：</p>
+<div class="math">\[P(1&lt;X&lt;2)=\int_1^2 0.2\,dx=0.2.\]</div>
+<p>密度可以大于 1。例如 \(X\sim U(0,0.5)\) 时密度为 2，但总面积 \(2\times0.5=1\)，所以没有问题。</p>
+<div class="callout"><strong>记忆：</strong>概率密度是高度，区间概率是面积；积分把密度累加成概率。</div>
+</section>
+
+<section id="beta">
+<h2>4. Beta 分布：为什么后验是 Beta(8,4)？</h2>
+<p>Beta 分布定义在 \([0,1]\) 上，特别适合描述概率参数。其密度为：</p>
+<div class="math">\[f(p)=\frac{p^{\alpha-1}(1-p)^{\beta-1}}{B(\alpha,\beta)},\quad 0&lt;p&lt;1,\]</div>
+<p>其中 \(\alpha,\beta&gt;0\)，而 \(B(\alpha,\beta)\) 是归一化常数：</p>
+<div class="math">\[B(\alpha,\beta)=\int_0^1p^{\alpha-1}(1-p)^{\beta-1}\,dp.\]</div>
+<h3>4.1 共轭更新</h3>
+<p>若先验是 \(\operatorname{Beta}(\alpha,\beta)\)，观察到 \(H\) 次正面、\(T\) 次反面，则：</p>
+<div class="math">\[\boxed{\Theta\mid D\sim\operatorname{Beta}(\alpha+H,\,\beta+T)}\]</div>
+<p>本例先验为 \(\operatorname{Beta}(1,1)\)，数据为 \(H=7,T=3\)，所以：</p>
+<div class="math">\[\Theta\mid D\sim\operatorname{Beta}(8,4).\]</div>
+<p>它的归一化常数是 \(1/B(8,4)=1320\)，所以后验密度正是 \(1320p^7(1-p)^3\)。</p>
+<figure>
+<svg viewBox="0 0 760 440" role="img" aria-label="Beta(8,4)概率密度曲线，峰值约在0.7">
+<rect x="0" y="0" width="760" height="440" fill="#fcfdff"/>
+<text x="380" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#203653">Beta 分布：Beta(8,4)</text>
+<g stroke="#dce3ec" stroke-width="1">
+<line x1="82" y1="360" x2="710" y2="360"/><line x1="82" y1="307" x2="710" y2="307"/><line x1="82" y1="254" x2="710" y2="254"/><line x1="82" y1="201" x2="710" y2="201"/><line x1="82" y1="148" x2="710" y2="148"/><line x1="82" y1="95" x2="710" y2="95"/>
+<line x1="82" y1="95" x2="82" y2="360"/><line x1="208" y1="95" x2="208" y2="360"/><line x1="333" y1="95" x2="333" y2="360"/><line x1="459" y1="95" x2="459" y2="360"/><line x1="584" y1="95" x2="584" y2="360"/><line x1="710" y1="95" x2="710" y2="360"/>
+</g>
+<g stroke="#35445a" stroke-width="1.8" fill="none"><path d="M82 88 V360 H718"/></g>
+<g fill="#4a5668" font-size="13" text-anchor="end">
+<text x="72" y="365">0.0</text><text x="72" y="312">0.6</text><text x="72" y="259">1.2</text><text x="72" y="206">1.8</text><text x="72" y="153">2.4</text><text x="72" y="100">3.0</text>
+</g>
+<g fill="#4a5668" font-size="13" text-anchor="middle">
+<text x="82" y="382">0.0</text><text x="208" y="382">0.2</text><text x="333" y="382">0.4</text><text x="459" y="382">0.6</text><text x="584" y="382">0.8</text><text x="710" y="382">1.0</text>
+</g>
+<text x="396" y="418" text-anchor="middle" font-size="16" fill="#26384f">参数 p</text>
+<text x="22" y="230" transform="rotate(-90 22 230)" text-anchor="middle" font-size="16" fill="#26384f">概率密度</text>
+<path id="betaCurve" d="" fill="none" stroke="#2367b5" stroke-width="4" stroke-linecap="round"/>
+<line x1="521" y1="101" x2="521" y2="360" stroke="#c28b2c" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="530" y="116" font-size="13" fill="#8a5a13">众数 p = 0.7</text>
+<text x="105" y="65" font-size="15" fill="#34445b">密度：1320 p⁷(1−p)³</text>
+</svg>
+<figcaption>Beta(8,4) 后验概率密度。整条曲线下的面积为 1；曲线峰值在 0.7 附近。</figcaption>
+</figure>
+<h3>4.2 后验分布的几个重要数值</h3>
+<table>
+<tr><th>量</th><th>公式（Beta(\(\alpha,\beta\))）</th><th>本例结果</th></tr>
+<tr><td>均值</td><td>\(\alpha/(\alpha+\beta)\)</td><td>\(8/12=0.6667\)</td></tr>
+<tr><td>众数（\(\alpha,\beta&gt;1\)）</td><td>\((\alpha-1)/(\alpha+\beta-2)\)</td><td>\(7/10=0.7\)</td></tr>
+<tr><td>后验分布</td><td>\(\operatorname{Beta}(\alpha,\beta)\)</td><td>\(\operatorname{Beta}(8,4)\)</td></tr>
+</table>
+</section>
+
+<section id="joint">
+<h2>5. 联合分布公式是怎么来的？</h2>
+<h3>5.1 从条件概率的乘法公式开始</h3>
+<p>对两个离散事件 \(A,B\)，条件概率定义为：</p>
+<div class="math">\[P(B\mid A)=\frac{P(A\cap B)}{P(A)}.\]</div>
+<p>移项得到联合概率乘法公式：</p>
+<div class="math">\[\boxed{P(A\cap B)=P(A)P(B\mid A)=P(B)P(A\mid B).}\]</div>
+<p>例如班级有 100 人，男生 60 人，其中 30 人戴眼镜；全班戴眼镜 40 人。随机选到“男生且戴眼镜”的概率：</p>
+<div class="math">\[P(男生\cap戴眼镜)=\frac{60}{100}\times\frac{30}{60}=0.3.\]</div>
+<h3>5.2 连续参数与离散数据的联合密度-概率质量</h3>
+<p>本例中 \(\Theta\) 是连续参数，而数据 \(D\) 是离散观测。严格地说，\(f_\Theta(p)P(D\mid\Theta=p)\) 是关于连续参数的联合密度、关于离散数据的概率质量（常称混合型联合密度/质量）。记作：</p>
+<div class="math">\[\boxed{f_{\Theta,D}(p,D)=f_\Theta(p)P(D\mid\Theta=p).}\]</div>
+<p>同一个联合对象也可以反过来分解：</p>
+<div class="math">\[\boxed{f_{\Theta,D}(p,D)=P(D)f_\Theta(p\mid D).}\]</div>
+<p>两式相等，便得到贝叶斯公式。</p>
+<div class="note"><strong>符号提醒：</strong>这里的 \(f_{\Theta,D}(p,D)\) 不是“参数恰好等于 \(p\) 且数据为 \(D\)”的普通点概率。连续参数取单点的概率为 0；这里写的是联合密度/质量。</div>
+</section>
+
+<section id="ftc">
+<h2>6. 为什么联合密度公式不需要 \(\Delta p\)？——微积分基本定理</h2>
+<p>可以用很严格的方式，从累积概率函数出发推导，而不是把微小区间近似当成等式。</p>
+<h3>6.1 微积分基本定理</h3>
+<p>若 \(g(t)\) 连续，定义变上限积分：</p>
+<div class="math">\[G(x)=\int_a^x g(t)\,dt,\]</div>
+<p>则：</p>
+<div class="math">\[\boxed{G'(x)=g(x).}\]</div>
+<h3>6.2 从导数定义推导</h3>
+<div class="math">\[\begin{aligned}
+G'(x)&=\lim_{h\to0}\frac{G(x+h)-G(x)}h\\
+&=\lim_{h\to0}\frac1h\int_x^{x+h}g(t)\,dt.
+\end{aligned}\]</div>
+<p>由积分中值定理，存在 \(\xi_h\) 介于 \(x\) 与 \(x+h\) 之间，使得：</p>
+<div class="math">\[\int_x^{x+h}g(t)\,dt=g(\xi_h)h.\]</div>
+<p>因此 \(G'(x)=\lim_{h\to0}g(\xi_h)=g(x)\)，最后一步使用了 \(g\) 的连续性和 \(\xi_h\to x\)。</p>
+<h3>6.3 用它推导本例的联合密度</h3>
+<p>定义累积联合概率：</p>
+<div class="math">\[G(p)=P(\Theta\le p,D).\]</div>
+<p>对参数的可能取值积分：</p>
+<div class="math">\[G(p)=\int_0^p f_\Theta(t)P(D\mid\Theta=t)\,dt.\]</div>
+<p>对上限 \(p\) 求导，得到联合密度/质量：</p>
+<div class="math">\[\boxed{f_{\Theta,D}(p,D)=f_\Theta(p)P(D\mid\Theta=p).}\]</div>
+<p>本例先验密度为 1，似然为 \(p^7(1-p)^3\)，所以联合密度/质量为 \(p^7(1-p)^3\)。再对 \(p\) 从 0 到 1 积分，就得到数据的边缘概率 \(P(D)=1/1320\)。</p>
+</section>
+
+<section id="parameter">
+<h2>7. p 是否就是把“概率本身”看成连续随机变量？</h2>
+<p>是的，在贝叶斯模型里，准确记号是把未知参数写成随机变量 \(\Theta\)，再用 \(p\) 表示它的某个可能取值。我们为 \(\Theta\) 指定先验分布，例如：</p>
+<div class="math">\[\Theta\sim\operatorname{Uniform}(0,1).\]</div>
+<p>这表示在观察数据之前，我们用均匀密度描述对未知参数的认识。观察到数据后，更新为：</p>
+<div class="math">\[\Theta\mid D\sim\operatorname{Beta}(8,4).\]</div>
+<p>要强调：不是说硬币的物理概率每一刻都在随机变化，而是说我们不知道它的固定值，因此用一个分布表示不确定性。</p>
+<table>
+<tr><th>观点</th><th>频率学派常见表述</th><th>贝叶斯表述</th></tr>
+<tr><td>参数</td><td>固定但未知的常数</td><td>用随机变量表示不确定性</td></tr>
+<tr><td>数据</td><td>随机样本</td><td>随机样本；观测后记为已知数据</td></tr>
+<tr><td>核心结果</td><td>参数点估计、置信区间等</td><td>参数后验分布、可信区间等</td></tr>
+</table>
+</section>
+
+<section id="loss">
+<h2>8. 平方损失函数：为什么贝叶斯估计会等于后验均值？</h2>
+<p>损失函数用于衡量给出估计值后，真实参数与估计值之间的“代价”。平方损失定义为：</p>
+<div class="math">\[L(\theta,a)=(\theta-a)^2,\]</div>
+<p>其中 \(\theta\) 是真实参数，\(a\) 是我们决定报告的估计值。误差正负都会被惩罚，且大误差会受到更重惩罚。</p>
+<h3>8.1 最小化后验期望损失</h3>
+<p>观察数据后，真实参数仍有后验不确定性，所以比较不同估计值的平均损失：</p>
+<div class="math">\[R(a)=E[(\Theta-a)^2\mid D].\]</div>
+<p>展开平方：</p>
+<div class="math">\[\begin{aligned}
+R(a)&=E[\Theta^2-2a\Theta+a^2\mid D]\\
+&=E[\Theta^2\mid D]-2aE[\Theta\mid D]+a^2.
+\end{aligned}\]</div>
+<p>对 \(a\) 求导并令其为 0：</p>
+<div class="math">\[R'(a)=-2E[\Theta\mid D]+2a=0.\]</div>
+<p>因此 \(a=E[\Theta\mid D]\)。又因为 \(R''(a)=2&gt;0\)，它是最小值点。</p>
+<div class="good"><strong>结论：</strong>平方损失下的贝叶斯估计等于后验均值。</div>
+<h3>8.2 代入 Beta(8,4)</h3>
+<div class="math">\[\hat p_{\rm Bayes}=E[\Theta\mid D]=\frac{8}{8+4}=\frac23\approx0.6667.\]</div>
+<p>如果改用绝对损失 \(|\theta-a|\)，最优估计通常是后验中位数；如果希望选后验密度最高的位置，则得到最大后验估计（MAP）。</p>
+</section>
+
+<section id="compare">
+<h2>9. MLE、MAP 与贝叶斯估计：结果为什么不同？</h2>
+<table>
+<tr><th>方法</th><th>优化目标</th><th>本例结果</th><th>解释</th></tr>
+<tr><td>MLE</td><td>最大化 \(P(D\mid p)\)</td><td>0.7</td><td>只根据似然找最能解释数据的参数</td></tr>
+<tr><td>MAP</td><td>最大化后验密度 \(f(p\mid D)\)</td><td>0.7</td><td>结合先验和数据，找后验峰值</td></tr>
+<tr><td>贝叶斯估计（平方损失）</td><td>最小化后验期望平方损失</td><td>0.6667</td><td>报告后验分布的均值</td></tr>
+</table>
+<p>本例先验为均匀分布 \(\operatorname{Beta}(1,1)\)，因此 MAP 与 MLE 相同。换一个先验，两者通常就不再相同。</p>
+<h3>不同先验下的后验均值</h3>
+<table>
+<tr><th>先验</th><th>观察数据后验</th><th>后验均值</th></tr>
+<tr><td>\(\operatorname{Beta}(1,1)\)</td><td>\(\operatorname{Beta}(8,4)\)</td><td>0.6667</td></tr>
+<tr><td>\(\operatorname{Beta}(5,5)\)</td><td>\(\operatorname{Beta}(12,8)\)</td><td>0.6000</td></tr>
+<tr><td>\(\operatorname{Beta}(10,10)\)</td><td>\(\operatorname{Beta}(17,13)\)</td><td>0.5667</td></tr>
+<tr><td>\(\operatorname{Beta}(100,100)\)</td><td>\(\operatorname{Beta}(107,103)\)</td><td>0.5095</td></tr>
+</table>
+<p class="small">这些先验都以 0.5 为中心；先验越集中，10 次观测对后验均值的影响相对越小。随着样本量增大，在常见正则条件下，数据通常会逐渐主导后验。</p>
+</section>
+
+<section id="check">
+<h2>10. 易错点与自我检查</h2>
+<h3>最容易混淆的五件事</h3>
+<ol>
+<li><strong>似然不是参数的概率分布。</strong>似然把数据固定、把参数作为变量；它衡量不同参数对已观测数据的支持程度。</li>
+<li><strong>密度不是概率。</strong>连续变量单点概率为 0；区间概率要通过积分计算。</li>
+<li><strong>联合密度不等于单点联合概率。</strong>\(f_{\Theta,D}(p,D)\) 是关于连续参数的密度/离散数据的质量，不是 \(P(\Theta=p,D)\)。</li>
+<li><strong>先验是建模假设。</strong>均匀先验不是唯一选择；不同先验会影响后验，尤其在数据较少时。</li>
+<li><strong>贝叶斯估计不只有一种。</strong>要先指定损失函数；平方损失给后验均值，绝对损失给后验中位数，MAP 则是后验密度最大点。</li>
+</ol>
+<h3>快速自测</h3>
+<p><strong>问题 1：</strong>本例后验分布为什么是 Beta(8,4)？</p>
+<p class="small">提示：Beta(\(\alpha,\beta\)) 先验观察到正面 \(H\) 次、反面 \(T\) 次后，参数更新为 Beta(\(\alpha+H,\beta+T\))。</p>
+<p><strong>问题 2：</strong>为什么 \(f(p\mid D)\) 可以大于 1？</p>
+<p class="small">提示：密度是高度，不是点概率；真正的概率是区间积分，整个支持区间下的面积为 1。</p>
+<p><strong>问题 3：</strong>如果平方损失改成绝对损失，贝叶斯点估计会是什么？</p>
+<p class="small">答案：后验中位数。</p>
+<p><strong>问题 4：</strong>本例的 MLE、MAP、平方损失下的贝叶斯估计分别是多少？</p>
+<p class="small">答案：0.7、0.7、约 0.6667。</p>
+<div class="callout"><strong>一页记忆版：</strong><br>
+MLE：最大化似然。<br>
+贝叶斯更新：后验 ∝ 似然 × 先验。<br>
+概率密度：区间概率 = 密度积分。<br>
+Beta-Bernoulli：Beta(\(\alpha,\beta\)) + 正面 \(H\)、反面 \(T\) → Beta(\(\alpha+H,\beta+T\))。<br>
+平方损失：最优贝叶斯点估计 = 后验均值。</div>
+</section>
+<div class="footer">教学总结文档 · 以“10 次抛硬币，7 次正面、3 次反面”为贯穿示例</div>
+</main>
+</div>
+</div>
+<script>
+// Draw the exact Beta(8,4) density curve in the inline SVG.
+(function(){
+  const path=document.getElementById('betaCurve');
+  if(!path) return;
+  const x0=82, x1=710, y0=360, yTop=95, yMax=3.0;
+  const pts=[];
+  for(let i=0;i<=500;i++){
+    const p=0.0005+0.999*i/500;
+    const density=1320*Math.pow(p,7)*Math.pow(1-p,3);
+    const X=x0+(x1-x0)*p;
+    const Y=y0-(y0-yTop)*density/yMax;
+    pts.push((i===0?'M':'L')+X.toFixed(2)+' '+Y.toFixed(2));
+  }
+  path.setAttribute('d',pts.join(' '));
+})();
+</script>
+</body>
+</html>
